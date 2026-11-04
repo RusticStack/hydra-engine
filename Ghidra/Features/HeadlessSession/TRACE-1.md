@@ -1,6 +1,6 @@
 # TRACE-1: the Hydra semantic trace contract
 
-Normative. Implements `hydra-semantic-trace.md` (cited as §N) under `hydra-semantic-trace-plan.md` (decisions D1-D10).
+Normative. Implements `archive/hydra-semantic-trace.md` (cited as §N) under `archive/hydra-semantic-trace-plan.md` (decisions D1-D10), both in `archive/` of the hydra-workspace repo, not in this repo.
 Windows x64 host and targets only in 12.3-hydra.6; the schema itself is OS-neutral. Rust reference implementation:
 `Ghidra/Framework/HydraNative/crates/hydra-trace`. A capability is advertised in `Advertised` only after its gate passes.
 

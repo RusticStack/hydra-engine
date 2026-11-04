@@ -2,7 +2,7 @@
 
 The Rust core of Hydra Engine: a Cargo workspace whose library, `hydra_native` (a `cdylib` with a C
 ABI), Java calls through the foreign function API (`java.lang.foreign`, normal downcalls only; no JNI,
-no `Linker.Option.critical`). See `hydra-rust-plan.md` in the workspace for where this is going.
+no `Linker.Option.critical`). See `plans/rust-migration/README.md` in the hydra-workspace repo for where this is going.
 
 The first part answers what the process may use and what it runs on:
 

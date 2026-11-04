@@ -120,7 +120,7 @@ and is unchanged.
 
 ## Measured (round 4, 2026-11-01)
 
-**The full multi-agent benchmark** on `o4-integration2` (12.3-hydra.4): 16 agents (12 direct,
+**The full multi-agent benchmark** (12.3-hydra.4): 16 agents (12 direct,
 4 Hydralysis), 40 decompiles per direct agent, three rotated rounds per mode (Python direct
 agents / Rust direct agents / 6+6 mixed), nine runs. **412/412 reply keys and one digest
 (`285b55a2f873...`) in all nine runs**, the same digest the canonical all-Python bench produced.
