@@ -1,7 +1,8 @@
 # Hydra Engine protocol 3: the engine contract, the Hydralysis obligations and the work plan
 
-Status: **design, not implemented.** Nothing in this file describes shipped behaviour. The text
-fixes one design for the eight problem areas the investigation raised (durable annotations,
+Status: **shipped.** Protocol 3 shipped in 12.3-hydra.4, and 12.3-hydra.6 added the trace capability
+(see `CHANGELOG.md`). The work packages and revision history record how it was built; the release
+notes describe what shipped wherever they differ. The text fixes one design for the eight problem areas the investigation raised (durable annotations,
 concurrency, lanes and admission, script isolation, upgrade and backup, supervision, platform and
 fork maintenance, import/export/golden gating) and orders the work to build it. How the session
 works today is in [README.md](README.md) ("Protocol (version 2)") and
