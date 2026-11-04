@@ -1,4 +1,4 @@
-# Hydra Engine 12.3-hydra.3: release notes (candidate)
+# Hydra Engine 12.3-hydra.3: release notes
 
 Status: a local candidate, `release/hydra-3-rc`. Nothing is pushed, tagged or released. The
 published release body is built by the release workflow from the `## 12.3-hydra.3` section of

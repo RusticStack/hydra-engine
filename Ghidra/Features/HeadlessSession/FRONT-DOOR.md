@@ -78,7 +78,7 @@ command line (`java ... SessionMain -daemon -stateDir S -instance X ...`) is pas
 ## Measurements
 
 One machine (24 logical CPUs, shared with other lanes running at the same time, so single numbers
-are noisy; medians of the listed runs). Logs: `E:\Projects\Hydra\_logs\h7ront`. The JVM is the
+are noisy; medians of the listed runs). The raw logs were not kept. The JVM is the
 final2b (h6) install; the front install is the same files plus `hydra-front.exe` and the launcher hook.
 
 ### Idle cost of an empty daemon (30 s window, nothing connected but one `hello`)

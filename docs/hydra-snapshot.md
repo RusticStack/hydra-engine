@@ -93,8 +93,7 @@ database buffers:
 
 Proof: `MappedProgramSnapshotTest` (test.slow) and `SnapshotReadsABScript` (exhaustive compare of every byte of every
 block through `Memory.getBytes`, `MemoryBlock.getBytes` and `getByte`, plus cross-block reads, database vs mapping,
-then 8 concurrent readers off/on/off/on with the same seeded reads, whose checksums must match). Results are in the
-the p6 offheap-mem report.
+then 8 concurrent readers off/on/off/on with the same seeded reads, whose checksums must match). The raw report of those runs was not kept.
 
 Not covered: direct `FileBytes.getOriginalByte(s)/getModifiedByte(s)` calls that bypass memory blocks (exporters) still
 read the database; writable and shared programs never get a snapshot.
@@ -142,8 +141,7 @@ query to Java, so a partial snapshot is always correct and only fewer callbacks 
 
 ## Open items
 
-- The C++ reader is a small in-tree copy of the format (no Rust in `decompile.exe` yet); once the Rust workspace from
-  `rust/p1-native-core` is in the build, the C++ side can link the `hydra-snapshot` C ABI instead, or keep the copy and
+- The C++ reader is a small in-tree copy of the format (no Rust in `decompile.exe` yet); once a Rust workspace for the snapshot format is in the build, the C++ side can link the `hydra-snapshot` C ABI instead, or keep the copy and
   test both against the same files (`HYSNAP_SAMPLE=<file> cargo test` validates an engine-written file).
 - Snapshot files live in `java.io.tmpdir/hydra-decompiler-snapshots`. A shutdown hook deletes every file this JVM
   still holds, including those leased by a `DecompInterface` that was never disposed; a JVM that is killed leaves

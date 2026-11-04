@@ -8,7 +8,7 @@
 <h1 align="center">Hydra Engine</h1>
 
 <p align="center"><b>One Ghidra, many heads: a headless reverse-engineering engine for AI agents and tools.</b><br>
-Several agents work in it at the same time, on several projects (tested with up to 4 clients). Warm native decompiles take milliseconds, not seconds.</p>
+Several agents work in it at the same time, on several projects (tested with up to 16 agents). Warm native decompiles take milliseconds, not seconds.</p>
 
 <p align="center"><sub>Hydra Engine is a fork of NSA's Ghidra (12.3 DEV, Apache-2.0) and depends on it: the project format, decompiler, analyzers and scripts are Ghidra's own. It is not affiliated with or endorsed by the National Security Agency or the Ghidra project, and it is not affiliated with Marvel. The Ghidra name belongs to its authors.</sub></p>
 
@@ -60,7 +60,7 @@ promise](#platform-and-limits) is spelled out below.
 
 - **Several agents at the same time.** Claude Code, Codex, OpenCode, QoderCLI, MCP servers such as
   [Hydralysis](https://github.com/RusticStack/Hydralysis) and your own scripts work in one daemon
-  at once (tested with up to 4 clients): one JVM per state directory and instance. The first
+  at once (tested with up to 16 agents): one JVM per state directory and instance. The first
   client starts it; the rest find it through an endpoint file in the state directory and join in
   milliseconds.
 - **Several projects and programs at once.** Open projects in place, by their `.gpr` or folder,
@@ -181,7 +181,7 @@ Several at once (same machine; the module README has the method):
   and quarantined, not stopped. A script run in the script worker (`isolation:"worker"`) is ended at
   its timeout (release gate 9.14, `e7_kill_by_hand`, `e7_edited_view`). This is a documented limit.
 - **Every limit of hydra.5 and protocol 3** (`PROTOCOL-3.md` 6.2) is listed in the module README,
-  [Limits of 12.3-hydra.5 and protocol 3](Ghidra/Features/HeadlessSession/README.md#limits-of-123-hydra5-and-protocol-3).
+  [Limits of 12.3-hydra.5 and protocol 3](Ghidra/Features/HeadlessSession/README.md#limits-of-123-hydra5-and-protocol-3). The limits of hydra.6 are in [`docs/release-notes-12.3-hydra.6.md`](docs/release-notes-12.3-hydra.6.md), section 6.
   Among them: nothing about ReFS is tested for this release (there is no ReFS volume on the release
   machine; NTFS is the release file system), there is no power-cut test, and the upgrade gate is a
   guard against accidents, not a security boundary.
@@ -254,7 +254,7 @@ Hydra Engine stays a generic Ghidra front end that any client can use directly; 
 quickest way to put it to work.
 
 > **Status.** Hydralysis is the new name of RusticRE (twenty tools). The
-> `RusticStack/Hydralysis` repository is renamed and release 0.7.0 pins 12.3-hydra.5. While the
+> `RusticStack/Hydralysis` repository is renamed and release 0.8.0 pins 12.3-hydra.6. While the
 > repository is private the links and commands below need access to it; Hydra Engine works on
 > its own either way, as described above and in the module README.
 
@@ -345,7 +345,7 @@ with gs.connect(client="my-tool", harness="claude-code") as s:   # joins the dae
   they expose, and a per-request `client`/`harness` label for each agent they serve. The session
   is a generic Ghidra front end; the tools belong to the client.
 
-**Through Hydralysis** (private, no release yet; renamed from RusticRE). By hand, from a checkout of
+**Through Hydralysis** (private; renamed from RusticRE). By hand, from a checkout of
 [Hydralysis](https://github.com/RusticStack/Hydralysis) (Python 3.13 or later), with
 `HYDRALYSIS_ROOT` set to a directory for its engine, prepared projects, evidence and logs:
 
@@ -380,7 +380,7 @@ are in the [docs](https://www.hydrare.dev/docs/quick-start).
 | | `analyzeHeadless` | Hydra Engine |
 |---|---|---|
 | Lifetime | one run per command, then exit | one daemon per state directory and instance, stays up (or idles out) |
-| Clients | the one that started it | several at once (tested with up to 4 clients) |
+| Clients | the one that started it | several at once (tested with up to 16 agents) |
 | Projects | one per run | several at once |
 | Project lock | always, even with `-readOnly` | none for a read-only view; one per daemon when writable, shared by its clients |
 | Several writers | one process per project | several clients per project or per program, overlays, working copies; one change at a time, last writer wins unless `expect` is sent |

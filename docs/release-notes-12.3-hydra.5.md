@@ -22,7 +22,7 @@ Round-4 evidence (cited below by lane):
 - `multiproj/REPORT.md` (16 real agents on three game programs with a fourth importing)
 - `hyedit/REPORT.md` (Hydralysis edit/publish reliability, 208 edits)
 - `games-e/REPORT.md`, `games-cp/REPORT.md` (game corpus against hydra.4 and stock Ghidra 12.2)
-- `hydra-rust-round3.md` sections 5c to 7 (round-3 core already in the tree)
+- `archive/hydra-rust-round3.md` (hydra-workspace repo) sections 5c to 7 (round-3 core already in the tree)
 - gate logs under `_logs/rust-round4/integration/`
 
 ## 1. What a reader of the release must be told
@@ -62,7 +62,7 @@ edit2 + close + fresh + analysis + io).
 | 9.4 daemon suite | **255/255** on the release install | `o4-h5-release` (built from this tree, stamped `12.3-hydra.5`) ran the full suite through `run_parallel.py --workers 16 --legacy-project --no-result-cache`: **255 passed, 0 skipped, 0 failed alone, 0 failed only under load, 0 problems**, queue 281 s, wall 327 s (`release/suite2.out.log`). An earlier run on the integration7 build was 254/255: `e2a_kill_fork` failed alone (`retry_blocked: 1`, `not_complete_after: 1`); the same test fails 1 in 6 standalone runs on hydra.4 (`integration/e2a-h4.log`), 1 in 6 on integration5 (`e2a-int5.log`), 1 in 6 on integration6 (`e2a-int6.log`) and passed 2 of 3 reruns on integration7 (`e2a-int7.log`) - a pre-existing probabilistic chaos flake, not a hydra.5 regression, and the release run is green |
 | 9.4 client compatibility | **pass, 54/54** | `integration/cc-int7b.log`, `cc-int7b.json`, exit 0. The first attempt (`cc-int7.log`) ran 32/54 because its work directory lacked the `choice.exe` fixture (`not_found: no file named choice.exe in project p1`); the clean re-run is the gate |
 | 9.4 session smoke and contract tests | **not re-run on this tree** | The release workflow runs `session_smoke.py`, `daemon_tests.py` and `contract_tests.py` on the unzipped release zip; the local round-4 work did not re-run the smoke or contract suites |
-| 9.7 database-version check | **pass by no change** | No file in `Ghidra/Framework/DB`, the `program/database` packages, any processor or the language format changed in round 4; the round-3 constants check (`hydra-rust-round3.md` 12.3-hydra.3, "Database format gate") still applies. `format_gate.py` was not re-run on this tree |
+| 9.7 database-version check | **pass by no change** | No file in `Ghidra/Framework/DB`, the `program/database` packages, any processor or the language format changed in round 4; the round-3 constants check (`archive/hydra-rust-round3.md` in the hydra-workspace repo, 12.3-hydra.3, "Database format gate") still applies. `format_gate.py` was not re-run on this tree |
 | 9.8 compatibility | **pass for the re-run parts** | 412/412 reply keys, one digest, in 6/6 planted runs (`perop/REPORT.md`); Hydralysis `dc49221` suite 1,640 results, 0 failed and engine-gated 17/17 against this engine (`hyedit/REPORT.md` 8); `bump_hydra.py --release 12.3-hydra.5 --dist <dir> --check` exits 0 on the built artifacts (release prep, `REPORT.md` section 6). The protocol-2 transcript and the characterization goldens were not re-run |
 | 9.10 and 9.18 measurements | **recorded on NTFS** | `perop/REPORT.md`: 16 agents, three interleaved rounds; 5.70 s against 13.39 s wall, 27.95 against 53.96 s tree CPU, 1,144.5 against 1,725.3 MB peak; every paired per-op CPU is lower except `decompile_fresh`. ReFS and the clone/copy comparison were not runnable (no ReFS volume), as in 12.3-hydra.4 |
 | 9.14 resource gate | **not re-run for this release** | The admission and decompiler-fault items passed for 12.3-hydra.4 and their code is unchanged in round 4. The script worker's start-up changed (class cache, AOT, deferred init); its kill/cancel containment code did not. The suite's `e9_*` and `e7_*` tests pass in `suite-int7.out.log` (255 tests, only `e2a_kill_fork` fails); no new resource-gate batch was run |
@@ -149,7 +149,7 @@ a busier window; this 61.4 s run is at 3.8 mean busy cores.
 
 Each row names the commit or lane and the report that measured it. The round-3 core (overlay log
 answers, Sleigh once per process, compiled-script store, host instruction translation) is already in
-12.3-hydra.4's successor line and is summarized in `hydra-rust-round3.md` 5c.
+12.3-hydra.4's successor line and is summarized in `archive/hydra-rust-round3.md` (hydra-workspace repo) 5c.
 
 | Change | Measured result | Report |
 |---|---|---|
@@ -158,7 +158,7 @@ answers, Sleigh once per process, compiled-script store, host instruction transl
 | One decompiler `Architecture` per worker per program, rebound per generation | builds/rebinds 24/6 on the merged bench; no re-parse/rebuild per generation; 412/412 and golden 8616/8616 on the merge | `hostmem/REPORT.md`, `integration5/REPORT.md` |
 | Annotation-only overlay generation inherits base data-type and register-name answers; comment filter computed at generation time | overlay first decompile 1,133 -> 243 ms (3 -> 1 host runs); overlay p50 -67 % against h4, p99 892 -> 559 ms; 160/160 overlay/base replies byte-identical | `latency/REPORT.md` |
 | Fresh decompile answers prefetched directly (no query encode/re-decode) | reply bytes identical over 400 cold functions; 1 client 3.0-3.3 against h4 5.3-5.8 ms and -53 % CPU/call; 16-agent p50 does not improve (section 6) | `fresh/REPORT.md` |
-| Sleigh parsed once per process, workers adopt the tables; decompiler headers are a build input | 48 parses 7.03 s -> 2 parses 0.05 s; tree CPU 43.1 against 73.6 s h4 (-41.5 %) in that lane's six rotated rounds; suite 255/255, golden 8616/8616, 412/412 | `hydra-rust-round3.md` 5c |
+| Sleigh parsed once per process, workers adopt the tables; decompiler headers are a build input | 48 parses 7.03 s -> 2 parses 0.05 s; tree CPU 43.1 against 73.6 s h4 (-41.5 %) in that lane's six rotated rounds; suite 255/255, golden 8616/8616, 412/412 | `archive/hydra-rust-round3.md` (hydra-workspace repo) 5c |
 | Edit: write-side warm at the writable open, C parser once per daemon, no parameter work for a re-applied signature | dedicated 48-edit harness p50 6.40 against h4 11.09 and int4 14.18 ms; first-edit parse 6.9-13.1 -> 0.24-0.30 ms; re-applied signature 811-1,123 -> 412-453 us | `edit2/REPORT.md` |
 | Close: disposable fork skips the two storage-index rewrites when its journal is empty; channel locker deletes its marker without re-reading it | daemon close 6.00 -> 3.2-4.8 ms at one client; `fork_close` 5.23 against 14.93 ms at 16 agents and 2.75 against 11.25 paired; `seal_union` caught the first, global version and passes with the disposable-fork scoping | `close/REPORT.md` |
 | Analysis: one decompiler pool for both switch phases, largest function first | KotOR analyze 72.7 -> 69.4 s and 71 -> 66.2 s; switch pass 31.1 -> 27.6 s; listing digest identical on KotOR, KotOR II, Empire at War and `choice.exe` | `analysis/REPORT.md` |

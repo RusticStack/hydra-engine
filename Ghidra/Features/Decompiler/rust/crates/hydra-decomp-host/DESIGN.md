@@ -1,6 +1,6 @@
 # hydra-decomp-host: design note (plan rank 12, D10)
 
-Status: prototype behind a flag (a separate binary; nothing in the engine calls it). This note
+Status: the host is the default decompile backend (`hydra.decomp.backend` defaults to `host`; `process` turns it off), with native Sleigh decode on by default where the language has a `.sla` file (`-Dhydra.decomp.host.native=false` turns it off). This note
 covers what the prototype does, the shared C++ state it isolates, and how to wire it in as the
 daemon decompile backend over the sealed snapshot.
 
@@ -99,11 +99,11 @@ without overrides (rustc itself still goes through kache). `HYDRA_DECOMP_CC_WRAP
 
 1. Provider: replace `XmlArchitecture` (dump-backed) with a `SnapshotArchitecture` whose LoadImage,
    Scope/symbols, comments, context and string data read the sealed generation file (the
-   `rust/p2-snapshot` package: memmap reader + C++ `LoadImage` from snapshot). One
+   snapshot package: memmap reader + C++ `LoadImage` from snapshot). One
    `SnapshotArchitecture` per worker per program generation; Sleigh stays thread_local per
    language, so a worker that moves between programs of the same language only resets it.
 2. Host: the daemon owns one `hydra-decomp-host` pool per JVM (FFM downcall into a Rust cdylib, or
-   a child process speaking the decomp protocol from `rust/p2-decomp-protocol`). Pool size comes
+   a child process speaking the decomp protocol). Pool size comes
    from the OS-granted CPUs and the daemon's decompile budget (DecompilerGate permits, S10), not a
    fixed count; the rayon pool replaces N `decompile.exe` processes and their pipes (D1-D4, D9).
 3. Request: (program id, generation, function entry, options). The worker looks up or builds the
@@ -125,7 +125,7 @@ without overrides (rustc itself still goes through kache). `HYDRA_DECOMP_CC_WRAP
    crash. Keep the process backend as the fallback; run the host in a child process (one process,
    N threads) until the crash rate on the full KotOR set is measured at zero.
 
-## Step 5 status (rust/p5-decomp-backend, 2026-10-30)
+## Step 5 status (2026-10-30)
 
 In place: the daemon seam. `HeadlessSession` `QueryCommands.decompile` offers every request to
 `HostDecompileBackend.tryDecompile` first (`-Dhydra.decomp.backend=host`, default `process`);
@@ -144,7 +144,7 @@ with 1 client and with 4 concurrent clients; 4 clients vs 1 client identical. Wa
 programs (on and off ran at the same time on a shared machine): 1 client off 40.3 s / on 40.0 s;
 4 clients off 12.7 s / on 12.5 s. The numbers measure the process path both times.
 
-## Step 6 status (rust/p6-snapshot-arch, 2026-10-30): the callback-free backend
+## Step 6 status (2026-10-30): the callback-free backend
 
 In place. With `-Dhydra.decomp.backend=host` a session decompile runs in this library's worker
 pool, in-process, with no call into Java while the decompiler runs.
@@ -217,7 +217,7 @@ generation's answers are exported the host is 30-45 % faster than the process pa
 stays off by default for that reason. Next: export the remaining per-function answers in bulk
 when a generation is made (data types, strings), and look at the cold-path contention at 4-8 clients.
 
-## rust/t-host status (2026-10-30): async submission, store affinity, measured as the default
+## Status (2026-10-30): async submission, store affinity, measured as the default
 
 - **Async submission (C ABI 3).** `hydra_dhost_submit(store, addr, ticket)` queues a run and
   returns at once (bounded: 8 runs per worker, `hydra_dhost_queue_capacity`; over the bound it
@@ -268,7 +268,7 @@ when a generation is made (data types, strings), and look at the cold-path conte
   `ArchitectureGhidra` (C++ change in the decompiler core); store affinity is the cheaper half:
   it keeps the number of Architectures at the real concurrency.
 
-## rust/o4-hostmem status (2026-11-01): one Architecture per worker per program
+## Status (2026-11-01): one Architecture per worker per program
 
 The host used to build an Architecture for every (worker, generation) pair: `registerHost` parses
 the four specification blobs, builds the TypeFactory and its core types, the Scope database, the

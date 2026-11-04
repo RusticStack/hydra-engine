@@ -5,6 +5,8 @@ memory and CPU cost, which flags became defaults in the launcher (`support/ghidr
 which were rejected and why. Every kept flag is a default: nothing is opt-in, a caller's `vmargs`
 still come last and win, and each setting has a config key (README, "Configuration").
 
+h7 is unreleased: the measurements below come from a local install, not from a release.
+
 ## Method
 
 * Install: `final2b` (hydra.6) copied to `C:\dev-overflow\hydra-engines\h7-jvm`; only the launcher
@@ -25,7 +27,7 @@ still come last and win, and each setting has a config key (README, "Configurati
   memory medians and on repeats, and the p99 columns are only used as "not worse".
 * Every run: digest `285b55a2f873abb9...` (412 reply keys), `waits.foreignBlocked.total` 0, one
   `bad_request` on an edit (the same single error as the unmodified engine's runs).
-* Raw results, scripts, logs: `E:\Projects\Hydra\_logs\h7\jvm\` (`res\*.json`, `rounds.sh`,
+* Raw results, scripts, logs: not kept (they were under `_logs\h7\jvm`, which no longer exists; file names: `res\*.json`, `rounds.sh`,
   `cfgs.sh`, `summ.py`, `idle.py`, `cpub.sh`, `gc.log`, `b2` to `b8`, `fin*`, `con*`).
 
 ## Result (default engine before and after)
