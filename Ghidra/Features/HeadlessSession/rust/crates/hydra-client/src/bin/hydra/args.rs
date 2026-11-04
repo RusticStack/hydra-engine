@@ -22,18 +22,6 @@ use std::path::PathBuf;
 
 use crate::error::CliError;
 
-/// Which daemon answers.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum BackendChoice {
-    /// `hydra-lite` when it is running and can answer, the full daemon otherwise.
-    #[default]
-    Auto,
-    /// The full daemon only.
-    Full,
-    /// `hydra-lite` only; a refusal is an error.
-    Lite,
-}
-
 /// How the result is printed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Format {
@@ -67,8 +55,6 @@ pub struct Global {
     pub program: Option<String>,
     /// `--instance`: the daemon instance name.
     pub instance: Option<String>,
-    /// `--backend`.
-    pub backend: BackendChoice,
     /// `--json` / `--text`.
     pub format: Format,
     /// `--deadline`: client-side deadline of each request, in seconds.
@@ -77,10 +63,6 @@ pub struct Global {
     pub start: StartPolicy,
     /// `--python`: the interpreter that runs the install's launcher.
     pub python: Option<String>,
-    /// `--lite-bin`: the `hydra-lite` executable.
-    pub lite_bin: Option<PathBuf>,
-    /// `--front-bin`: the `hydra-front` executable.
-    pub front_bin: Option<PathBuf>,
 }
 
 /// Whether `analyze` runs on the imported program too.
@@ -267,27 +249,17 @@ commands:
 global options:
   --project P --program NAME     override the selected project / program (or HYDRA_PROJECT / HYDRA_PROGRAM)
   --state DIR --ghidra DIR       daemon state directory / Hydra Engine install (HYDRA_STATE / HYDRA_GHIDRA)
-  --backend auto|full|lite       default auto: hydra-lite if it is running and can answer, else full
   --json | --text                JSON object on stdout (default) | plain text
   --deadline S                   client-side deadline of each request, seconds (default 600)
   --no-start                     never start a daemon (exit 4 when none runs)
-  --instance NAME --python EXE --lite-bin EXE --front-bin EXE
+  --instance NAME --python EXE
 
 exit codes: 0 ok, 1 failed, 2 usage, 3 not found, 4 no daemon, 5 busy/timeout, 6 incompatible,
-            7 no project/program selected, 8 refused, 9 needs the full daemon
+            7 no project/program selected, 8 refused
 ";
 
 const GLOBAL_VALUES: &[&str] = &[
-    "state",
-    "ghidra",
-    "project",
-    "program",
-    "instance",
-    "backend",
-    "deadline",
-    "python",
-    "lite-bin",
-    "front-bin",
+    "state", "ghidra", "project", "program", "instance", "deadline", "python",
 ];
 const GLOBAL_SWITCHES: &[&str] = &["json", "text", "no-start"];
 
@@ -440,20 +412,6 @@ fn set_global(g: &mut Global, name: &str, value: String) -> Result<(), CliError>
         "program" => g.program = Some(value),
         "instance" => g.instance = Some(value),
         "python" => g.python = Some(value),
-        "lite-bin" => g.lite_bin = Some(PathBuf::from(value)),
-        "front-bin" => g.front_bin = Some(PathBuf::from(value)),
-        "backend" => {
-            g.backend = match value.as_str() {
-                "auto" => BackendChoice::Auto,
-                "full" => BackendChoice::Full,
-                "lite" => BackendChoice::Lite,
-                other => {
-                    return Err(CliError::usage(format!(
-                        "--backend is auto, full or lite, not {other:?}"
-                    )));
-                }
-            };
-        }
         "deadline" => {
             let s: f64 = value
                 .parse()
@@ -795,7 +753,7 @@ mod tests {
             &["search"],
             &["search", "--hex", "00", "--text", "a"],
             &["search", "--name", "a", "--wide"],
-            &["--backend", "fast", "info"],
+            &["--backend", "full", "info"],
             &["--deadline", "0", "info"],
             &["--state"],
             &["info", "--text=1"],

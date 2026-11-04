@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-//! Finding, attaching to and starting the daemons. A daemon is started the way every shipped
+//! Finding, attaching to and starting the daemon. The daemon is started the way every shipped
 //! client starts it, through the install's launcher (`ghidra_session.py ensure`), so the launcher
 //! keeps owning the JDK choice, the class cache and the process hand-off. The interpreter is the
 //! only thing this command line needs besides the install.
@@ -37,35 +37,6 @@ const HELLO_DEADLINE_S: f64 = 15.0;
 #[cfg(windows)]
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
-/// Which of the two daemons.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Instance {
-    /// The Java daemon, which answers everything.
-    Full,
-    /// `hydra-lite`, which answers a read-only subset without a JVM.
-    Lite,
-}
-
-impl Instance {
-    /// The backend name printed in results.
-    #[must_use]
-    pub fn label(self) -> &'static str {
-        match self {
-            Self::Full => "full",
-            Self::Lite => "lite",
-        }
-    }
-
-    /// The launcher instance name.
-    #[must_use]
-    pub fn name(self, env: &Env) -> String {
-        match self {
-            Self::Full => env.instance.clone(),
-            Self::Lite => format!("{}-lite", env.instance),
-        }
-    }
-}
-
 fn connect_options() -> ConnectOptions {
     ConnectOptions {
         hello_deadline: Some(HELLO_DEADLINE_S),
@@ -73,10 +44,10 @@ fn connect_options() -> ConnectOptions {
     }
 }
 
-/// The endpoint file of an instance.
+/// The endpoint file of the daemon.
 #[must_use]
-pub fn endpoint_file(env: &Env, which: Instance) -> PathBuf {
-    env.state.join(format!("{}.json", which.name(env)))
+pub fn endpoint_file(env: &Env) -> PathBuf {
+    env.state.join(format!("{}.json", env.instance))
 }
 
 /// Connects to a running daemon, or answers `None` when there is none to connect to (no endpoint
@@ -84,8 +55,8 @@ pub fn endpoint_file(env: &Env, which: Instance) -> PathBuf {
 ///
 /// # Errors
 /// A daemon that answers but cannot be used: wrong token, incompatible protocol.
-pub fn attach(env: &Env, which: Instance) -> Result<Option<Session>, CliError> {
-    let path = endpoint_file(env, which);
+pub fn attach(env: &Env) -> Result<Option<Session>, CliError> {
+    let path = endpoint_file(env);
     if !path.is_file() {
         return Ok(None);
     }
@@ -105,23 +76,20 @@ pub fn attach(env: &Env, which: Instance) -> Result<Option<Session>, CliError> {
 ///
 /// # Errors
 /// `Unavailable` when no daemon runs and none may or can be started; otherwise as [`attach`].
-pub fn attach_or_start(env: &Env, which: Instance) -> Result<Session, CliError> {
-    if let Some(s) = attach(env, which)? {
+pub fn attach_or_start(env: &Env) -> Result<Session, CliError> {
+    if let Some(s) = attach(env)? {
         return Ok(s);
     }
     if env.start == StartPolicy::Never {
         return Err(CliError::unavailable(
             "no_daemon",
-            format!(
-                "no {} daemon is running and --no-start was given",
-                which.label()
-            ),
+            "no daemon is running and --no-start was given",
         ));
     }
-    start(env, which)?;
+    start(env)?;
     let mut last = None;
     for _ in 0..20 {
-        match attach(env, which) {
+        match attach(env) {
             Ok(Some(s)) => return Ok(s),
             Ok(None) => std::thread::sleep(Duration::from_millis(250)),
             Err(e) => last = Some(e),
@@ -133,10 +101,7 @@ pub fn attach_or_start(env: &Env, which: Instance) -> Result<Session, CliError> 
     Err(last.unwrap_or_else(|| {
         CliError::unavailable(
             "daemon_unreachable",
-            format!(
-                "the launcher reported a {} daemon but it does not answer",
-                which.label()
-            ),
+            "the launcher reported a daemon but it does not answer",
         )
     }))
 }
@@ -149,104 +114,19 @@ fn interpreters(env: &Env) -> Vec<String> {
     }
 }
 
-/// Starts a daemon of the given kind.
-///
-/// `hydra-lite` answers `hello` from an identity learned from a real daemon of the same command
-/// line. When it reports none, `hydra-front` is run once for the same instance (it starts the JVM,
-/// learns the identity into the same cache file and is then stopped) and `hydra-lite` is started
-/// again.
+/// Starts the daemon through the install's launcher, `ghidra_session.py ensure`.
 ///
 /// # Errors
-/// `Unavailable` when there is no install, no interpreter, no executable for the kind, the
-/// launcher fails or takes too long.
-pub fn start(env: &Env, which: Instance) -> Result<(), CliError> {
+/// `Unavailable` when there is no install, no interpreter, the launcher fails or takes too long.
+pub fn start(env: &Env) -> Result<(), CliError> {
     let (ghidra, launcher) = env.launcher()?;
     env.publish_script()?;
     std::fs::create_dir_all(&env.state)
         .map_err(|e| CliError::unavailable("state_io", format!("{}: {e}", env.state.display())))?;
-    let run = |front: Option<&Path>| launch(env, which, &ghidra, &launcher, front);
-    match which {
-        Instance::Full => run(None),
-        Instance::Lite => {
-            let lite = existing(
-                env.lite_bin.as_deref(),
-                "no_lite",
-                "hydra-lite.exe",
-                "--lite-bin",
-                "HYDRA_LITE",
-            )?;
-            match run(Some(&lite)) {
-                Err(e) if e.code == "launch_failed" && missing_identity(env, which) => {
-                    let front = existing(env.front_bin.as_deref(), "no_front", "hydra-front.exe", "--front-bin", "HYDRA_FRONT")
-                        .map_err(|f| f.with_hint("hydra-lite has no learned identity for this install; hydra-front can learn it"))?;
-                    run(Some(&front))?;
-                    stop_learner(env, which)?;
-                    run(Some(&lite))
-                }
-                other => other,
-            }
-        }
-    }
+    launch(env, &ghidra, &launcher)
 }
 
-fn existing(
-    path: Option<&Path>,
-    code: &str,
-    what: &str,
-    flag: &str,
-    var: &str,
-) -> Result<PathBuf, CliError> {
-    path.filter(|p| p.is_file())
-        .map(Path::to_path_buf)
-        .ok_or_else(|| {
-            CliError::unavailable(code, format!("{what} was not found"))
-                .with_hint(format!("pass {flag} or set {var}, or use --backend full"))
-        })
-}
-
-/// Whether the instance's log says `hydra-lite` refused to start for want of an identity.
-fn missing_identity(env: &Env, which: Instance) -> bool {
-    std::fs::read_to_string(env.state.join(format!("{}.log", which.name(env)))).is_ok_and(|log| {
-        log.lines()
-            .rev()
-            .take(20)
-            .any(|l| l.contains("no learned identity"))
-    })
-}
-
-/// Stops the front door that learned the identity and waits for its endpoint file to go away.
-fn stop_learner(env: &Env, which: Instance) -> Result<(), CliError> {
-    if let Some(session) = attach(env, which)? {
-        let mut f = serde_json::Map::new();
-        f.insert("force".to_owned(), Value::Bool(true));
-        // The connection may close before the answer arrives; either way the daemon is going.
-        let _ = session.call("shutdown", f, Some(30.0));
-    }
-    let gone = endpoint_file(env, which);
-    for _ in 0..80 {
-        if !gone.exists() {
-            return Ok(());
-        }
-        std::thread::sleep(Duration::from_millis(250));
-    }
-    Err(CliError::unavailable(
-        "learner_running",
-        format!(
-            "the front door that learned the identity is still running ({})",
-            gone.display()
-        ),
-    ))
-}
-
-/// Runs `ghidra_session.py ensure` for an instance, with `front` as the daemon executable when
-/// given (`GHIDRA_SESSION_FRONT`), or the JVM directly when not.
-fn launch(
-    env: &Env,
-    which: Instance,
-    ghidra: &Path,
-    launcher: &Path,
-    front: Option<&Path>,
-) -> Result<(), CliError> {
+fn launch(env: &Env, ghidra: &Path, launcher: &Path) -> Result<(), CliError> {
     let mut tried = Vec::new();
     for python in interpreters(env) {
         let mut cmd = Command::new(&python);
@@ -257,19 +137,16 @@ fn launch(
             .arg("--state")
             .arg(&env.state)
             .arg("--instance")
-            .arg(which.name(env))
+            .arg(&env.instance)
             .arg("ensure")
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
-        match front {
-            Some(bin) => cmd.env("GHIDRA_SESSION_FRONT", bin),
-            None => cmd.env_remove("GHIDRA_SESSION_FRONT"),
-        };
+        cmd.env_remove("GHIDRA_SESSION_FRONT");
         #[cfg(windows)]
         std::os::windows::process::CommandExt::creation_flags(&mut cmd, CREATE_NO_WINDOW);
         match cmd.spawn() {
-            Ok(child) => return wait_for(child, which),
+            Ok(child) => return wait_for(child),
             Err(e) => tried.push(format!("{python}: {e}")),
         }
     }
@@ -283,7 +160,7 @@ fn launch(
     .with_hint("install Python 3 or pass --python EXE; the install's launcher is a Python script"))
 }
 
-fn wait_for(mut child: std::process::Child, which: Instance) -> Result<(), CliError> {
+fn wait_for(mut child: std::process::Child) -> Result<(), CliError> {
     let began = Instant::now();
     loop {
         match child.try_wait() {
@@ -301,10 +178,7 @@ fn wait_for(mut child: std::process::Child, which: Instance) -> Result<(), CliEr
                 let tail: String = err.trim().lines().last().unwrap_or("no output").to_owned();
                 let mut e = CliError::unavailable(
                     "launch_failed",
-                    format!(
-                        "the launcher could not start the {} daemon ({status}): {tail}",
-                        which.label()
-                    ),
+                    format!("the launcher could not start the daemon ({status}): {tail}"),
                 );
                 e.details = serde_json::json!({"stderr": err.trim()});
                 return Err(e);
@@ -318,8 +192,7 @@ fn wait_for(mut child: std::process::Child, which: Instance) -> Result<(), CliEr
                 return Err(CliError::unavailable(
                     "launch_timeout",
                     format!(
-                        "the launcher did not report a {} daemon within {} s",
-                        which.label(),
+                        "the launcher did not report a daemon within {} s",
                         START_LIMIT.as_secs()
                     ),
                 ));
@@ -360,21 +233,17 @@ mod tests {
     }
 
     #[test]
-    fn instances_have_distinct_endpoint_files() {
+    fn the_endpoint_file_is_named_after_the_instance() {
         let dir = std::env::temp_dir().join(format!("hydra-daemon-{}", std::process::id()));
         let env = env_for(&dir);
-        assert_eq!(endpoint_file(&env, Instance::Full), dir.join("hydra.json"));
-        assert_eq!(
-            endpoint_file(&env, Instance::Lite),
-            dir.join("hydra-lite.json")
-        );
+        assert_eq!(endpoint_file(&env), dir.join("hydra.json"));
     }
 
     #[test]
     fn no_endpoint_file_means_no_daemon() {
         let dir = std::env::temp_dir().join(format!("hydra-daemon-none-{}", std::process::id()));
         let env = env_for(&dir);
-        assert!(attach(&env, Instance::Full).expect("no error").is_none());
+        assert!(attach(&env).expect("no error").is_none());
     }
 
     #[test]
@@ -382,50 +251,9 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("hydra-daemon-nostart-{}", std::process::id()));
         let mut env = env_for(&dir);
         env.start = StartPolicy::Never;
-        let err = attach_or_start(&env, Instance::Full).expect_err("refuses");
+        let err = attach_or_start(&env).expect_err("refuses");
         assert_eq!(err.code, "no_daemon");
         assert_eq!(err.exit, crate::error::Exit::Unavailable);
-    }
-
-    #[test]
-    fn a_missing_identity_is_read_from_the_instance_log() {
-        let dir = std::env::temp_dir().join(format!("hydra-daemon-log-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).expect("dir");
-        let env = env_for(&dir);
-        assert!(!missing_identity(&env, Instance::Lite), "no log yet");
-        std::fs::write(
-            dir.join("hydra-lite.log"),
-            "start
-hydra-lite: no learned identity for this command line: run learn
-",
-        )
-        .expect("log");
-        assert!(missing_identity(&env, Instance::Lite));
-        std::fs::write(
-            dir.join("hydra-lite.log"),
-            "all good
-",
-        )
-        .expect("log");
-        assert!(!missing_identity(&env, Instance::Lite));
-    }
-
-    #[test]
-    fn a_missing_executable_names_its_flag_and_variable() {
-        let err = existing(
-            None,
-            "no_lite",
-            "hydra-lite.exe",
-            "--lite-bin",
-            "HYDRA_LITE",
-        )
-        .expect_err("nothing given");
-        assert_eq!(err.code, "no_lite");
-        let hint = err.hint.expect("hint");
-        assert!(
-            hint.contains("--lite-bin") && hint.contains("HYDRA_LITE"),
-            "{hint}"
-        );
     }
 
     #[test]
@@ -433,7 +261,7 @@ hydra-lite: no learned identity for this command line: run learn
         let dir =
             std::env::temp_dir().join(format!("hydra-daemon-noinstall-{}", std::process::id()));
         let env = env_for(&dir);
-        let err = start(&env, Instance::Full).expect_err("no install");
+        let err = start(&env).expect_err("no install");
         assert_eq!(err.code, "no_install");
         assert!(err.hint.is_some());
     }

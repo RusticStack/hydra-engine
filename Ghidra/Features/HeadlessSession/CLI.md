@@ -81,7 +81,7 @@ Success:
 {"ok": true, "command": "functions", "backend": "full", "ms": 21, "result": { ... }}
 ```
 
-`backend` is `full`, `lite`, or `none` (commands that need no daemon). `ms` is the command's
+`backend` is `full` (the Java daemon) or `none` (commands that need no daemon). `ms` is the command's
 wall time inside the process, not counting process start.
 
 Failure:
@@ -93,7 +93,7 @@ Failure:
 
 `error.code` is the engine's own code when the engine sent one (`not_found`, `busy`, `read_only`,
 ...), or one of `usage`, `no_context`, `no_daemon`, `no_install`, `no_launcher`, `no_python`,
-`launch_failed`, `launch_timeout`, `script_unavailable`, `output_truncated`, `use_full_daemon`.
+`launch_failed`, `launch_timeout`, `script_unavailable`, `output_truncated`.
 `details` is the engine's `error.details`; `hint` says what to do about it when there is something.
 
 | Exit | Meaning | Engine / client codes |
@@ -107,9 +107,9 @@ Failure:
 | 6 | the daemon speaks a protocol this client does not | `incompatible` |
 | 7 | no project or program selected | `no_context`, `no_project`, `no_program` |
 | 8 | the engine refused | `read_only`, `not_owner`, `conflict`, `unsaved_changes` |
-| 9 | the command needs the full daemon but `--backend lite` was given | `use_full_daemon` |
 
 The numbers are a contract: new conditions get new numbers, existing ones are never renumbered.
+Exit 9 belonged to the removed `hydra-lite` daemon and is not reused.
 `hydra status` and `hydra shutdown` exit 0 when nothing is running.
 
 ## Commands
@@ -122,9 +122,9 @@ Global options go anywhere on the line. `<addr|name>` is an address (`0x14000100
 | `open <project.gpr> [--program NAME] [--create]` | selects a project (and program) and remembers it; `--create` makes an empty project when missing | |
 | `import <file> [--analyze] [--folder F] [--name N] [--language L] [--compiler C] [--duplicate] [--timeout S]` | imports into the selected project (created when missing) and remembers the program; `--analyze` runs auto-analysis; a file the project already holds answers `imported:false` unless `--duplicate` | project |
 | `analyze [--timeout S]` | auto-analyses the selected program and saves | project, program |
-| `status` | the daemons that run (full, lite), their endpoint and, for the full one, the engine's `status`; starts nothing | |
-| `start` | starts the daemon (`--backend lite` starts `hydra-lite`) | |
-| `shutdown [--force]` | stops the full and the lite daemon; `--force` even while other clients are connected | |
+| `status` | the daemon, if it runs: its endpoint and the engine's `status`; starts nothing | |
+| `start` | starts the daemon | |
+| `shutdown [--force]` | stops the daemon; `--force` even while other clients are connected | |
 | `info` | language, compiler, image base, hashes, function count, analysed | project, program |
 | `list [--folder F] [--limit N] [--offset N]` | the project's folders and programs | project |
 | `functions [--contains S] [--limit N] [--offset N]` | functions by name filter, address order | project, program |
@@ -183,34 +183,15 @@ Several agents sharing one state directory should not share the context file: gi
 |---|---|
 | `--state DIR`, `HYDRA_STATE`, `GHIDRA_SESSION_HOME` | state directory (endpoint files, logs, `config.json`); default `%LOCALAPPDATA%\GhidraSession` |
 | `--ghidra DIR`, `HYDRA_GHIDRA`, `GHIDRA_INSTALL_DIR` | install; default: the install around `hydra.exe` if it sits in `support\` |
-| `--instance NAME`, `HYDRA_INSTANCE` | daemon instance, default `hydra` (full) and `hydra-lite` |
-| `--backend auto\|full\|lite` | see below |
+| `--instance NAME`, `HYDRA_INSTANCE` | daemon instance, default `hydra` |
 | `--no-start` | never start a daemon: exit 4 `no_daemon` |
 | `--deadline S`, `HYDRA_DEADLINE` | client-side deadline of each request, default 600 |
 | `--python EXE`, `HYDRA_PYTHON` | interpreter for the launcher (default `python`, `python3`, `py`) |
-| `--lite-bin`, `HYDRA_LITE`; `--front-bin`, `HYDRA_FRONT` | `hydra-lite.exe` / `hydra-front.exe`; default: beside `hydra.exe` |
 
 Starting is attach-first: if `<state>\<instance>.json` names a daemon that answers `hello`, it is
 used; otherwise the install's launcher is run (`ghidra_session.py --instance NAME ensure`), which
 owns the JDK choice, the class cache and the process hand-off, and the command waits for it (up to
 240 s). Nothing is started by `status`, `shutdown`, `help`, `version` or `--no-start`.
-
-Backends (README "hydra-lite", HYDRA-LITE.md):
-
-* `auto` (default). Read-only commands that `hydra-lite` can serve (`open`, `list`, `info`,
-  `functions`) go to the lite daemon **when it is running**; if it answers `use_full_daemon` for
-  anything in the sequence (`open_program` of a program it cannot present exactly, for example)
-  the whole sequence is repeated on the full daemon and the result says `"backend":"full"`.
-  Everything else (`decompile`, the script-backed queries, `import`, `analyze`) uses the full daemon,
-  starting it when needed. Auto never starts `hydra-lite` itself.
-* `full`: the full daemon only.
-* `lite`: `hydra-lite` only, started if needed; a command it cannot serve is exit 9, a refusal
-  by the lite daemon is exit 9 with the engine's `details.reason`.
-
-`hydra start --backend lite` starts `hydra-lite`. It reads the engine identity from a cache that a
-real daemon of the same command line writes; when the cache is missing it runs `hydra-front` once
-for the same instance (which starts the JVM, learns the identity and is then stopped) and starts
-`hydra-lite` again. That is a one-time cost of one JVM start per install and state directory.
 
 ## Several agents at once
 
@@ -339,10 +320,9 @@ are dominated by the JVM, the class path scan, Sleigh and the decompiler host.
 * `tests/hydra_cli.rs` (18): the binary against fake daemons: request sequences, read-only opens,
   address versus name for `decompile`, script argument passing and error mapping, every engine code to
   its exit, no contact without a selection, `--no-start`, `help`/`version`, `open` remembering the
-  selection, lite-first routing, the `use_full_daemon` fall-back (both daemons see the full sequence),
-  `--backend full` and `--backend lite` rules, `shutdown --force`, `status`.
+  selection, `shutdown --force`, `status`.
 
-The real daemon run described above (import, analyse, every command, lite and full, cold start)
+The real daemon run described above (import, analyse, every command, cold start)
 was done by hand with the built install; it is not an automated test, because it needs the install.
 
 ## Limits and what is not done
@@ -353,9 +333,6 @@ was done by hand with the built install; it is not an automated test, because it
   dependency; it would duplicate `ghidra_session.py` and was not attempted.
 * The script-backed queries need the daemon to have been started with the script folder; a daemon
   started by another tool needs one `hydra shutdown`.
-* `hydra-lite` refuses what it cannot present exactly: the lane's analysed `choice.exe` (functions in
-  a namespace) falls back to the full daemon; un-analysed `hostname.exe` and `whoami.exe` are served by
-  the lite daemon (engine time 16 to 19 ms for `info`).
 * Writes beyond `import` and `analyze` (rename, comment, signature, edits, forks, overlays) are not in
   the command line; they are protocol commands the shipped clients already have.
 * No streaming: a result is one JSON object.

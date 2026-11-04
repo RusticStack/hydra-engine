@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 //! The `hydra` command line against fake daemons: exit codes, the JSON contract, the request
-//! sequences, the lite-first routing and the fall-back on `use_full_daemon`. No JVM is involved;
+//! sequences, `status`, `start` and `shutdown`. No JVM is involved;
 //! the real thing is exercised by the lane's measured run, see `CLI.md`.
 
 use std::io::{BufRead, BufReader, Write};
@@ -164,7 +164,6 @@ impl Lane {
             .env_remove("HYDRA_PROGRAM")
             .env_remove("HYDRA_GHIDRA")
             .env_remove("GHIDRA_INSTALL_DIR")
-            .env_remove("HYDRA_LITE")
             .arg("--no-start")
             .output()
             .expect("hydra runs")
@@ -397,85 +396,13 @@ fn open_remembers_the_selection_for_the_next_command() {
 }
 
 #[test]
-fn lite_answers_read_only_queries_when_it_is_running() {
-    let lane = Lane::new("lite");
-    let full = Fake::start(&lane.state, "hydra", friendly());
-    let lite = Fake::start(&lane.state, "hydra-lite", friendly());
-    let out = lane.hydra(&with_select(&["info"]));
-    assert_eq!(code(&out), 0);
-    assert_eq!(json_of(&out)["backend"], "lite");
-    assert_eq!(
-        lite.cmds(),
-        ["hello", "open_project", "open_program", "info"]
-    );
-    assert!(
-        full.cmds().is_empty(),
-        "the full daemon was not touched: {:?}",
-        full.cmds()
-    );
-}
-
-#[test]
-fn a_use_full_daemon_refusal_moves_the_whole_sequence_to_the_full_daemon() {
-    let lane = Lane::new("refusal");
-    let full = Fake::start(&lane.state, "hydra", friendly());
-    let lite = Fake::start(
-        &lane.state,
-        "hydra-lite",
-        Arc::new(|r: &Value| match r["cmd"].as_str().unwrap_or("") {
-            "open_project" => Ok(json!({"id": "p1"})),
-            "open_program" => Ok(json!({})),
-            _ => Err(("use_full_daemon", "not served here")),
-        }),
-    );
-    let out = lane.hydra(&with_select(&["functions"]));
-    assert_eq!(code(&out), 0, "{}", String::from_utf8_lossy(&out.stdout));
-    assert_eq!(json_of(&out)["backend"], "full");
-    assert_eq!(
-        lite.cmds(),
-        ["hello", "open_project", "open_program", "functions"]
-    );
-    assert_eq!(
-        full.cmds(),
-        ["hello", "open_project", "open_program", "functions"]
-    );
-}
-
-#[test]
-fn commands_lite_cannot_answer_skip_it_and_a_forced_lite_is_exit_9() {
-    let lane = Lane::new("fullonly");
-    let full = Fake::start(&lane.state, "hydra", friendly());
-    let lite = Fake::start(&lane.state, "hydra-lite", friendly());
-    let out = lane.hydra(&with_select(&["decompile", "main"]));
-    assert_eq!(code(&out), 0);
-    assert_eq!(json_of(&out)["backend"], "full");
-    assert!(lite.cmds().is_empty(), "{:?}", lite.cmds());
-    let forced = lane.hydra(&with_select(&["--backend", "lite", "decompile", "main"]));
-    assert_eq!(code(&forced), 9);
-    assert_eq!(json_of(&forced)["error"]["code"], "use_full_daemon");
-    assert_eq!(full.cmds().iter().filter(|c| *c == "decompile").count(), 1);
-}
-
-#[test]
-fn backend_full_ignores_a_running_lite_daemon() {
-    let lane = Lane::new("forcefull");
-    let _full = Fake::start(&lane.state, "hydra", friendly());
-    let lite = Fake::start(&lane.state, "hydra-lite", friendly());
-    let out = lane.hydra(&with_select(&["--backend", "full", "info"]));
-    assert_eq!(json_of(&out)["backend"], "full");
-    assert_eq!(lite.cmds().len(), 0, "lite was not asked");
-}
-
-#[test]
-fn shutdown_stops_every_running_daemon_and_passes_force() {
+fn shutdown_stops_the_running_daemon_and_passes_force() {
     let lane = Lane::new("shutdown");
     let full = Fake::start(&lane.state, "hydra", friendly());
-    let lite = Fake::start(&lane.state, "hydra-lite", friendly());
     let out = lane.hydra(&["shutdown", "--force"]);
     assert_eq!(code(&out), 0, "{}", String::from_utf8_lossy(&out.stdout));
-    assert_eq!(json_of(&out)["result"]["stopped"], json!(["full", "lite"]));
+    assert_eq!(json_of(&out)["result"]["stopped"], json!(["full"]));
     assert_eq!(full.request("shutdown")["force"], true);
-    assert_eq!(lite.request("shutdown")["force"], true);
 }
 
 #[test]
@@ -483,10 +410,7 @@ fn shutdown_with_nothing_running_is_a_success() {
     let lane = Lane::new("shutdown-none");
     let out = lane.hydra(&["shutdown"]);
     assert_eq!(code(&out), 0);
-    assert_eq!(
-        json_of(&out)["result"]["notRunning"],
-        json!(["full", "lite"])
-    );
+    assert_eq!(json_of(&out)["result"]["notRunning"], json!(["full"]));
 }
 
 #[test]
@@ -496,5 +420,4 @@ fn status_starts_nothing_and_reports_what_runs() {
     assert_eq!(code(&out), 0);
     let v = json_of(&out);
     assert_eq!(v["result"]["daemons"][0]["running"], false);
-    assert_eq!(v["result"]["daemons"][1]["running"], false);
 }

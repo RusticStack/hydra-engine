@@ -22,10 +22,8 @@ use std::path::{Path, PathBuf};
 use hydra_client::{Access, Session, fields};
 use serde_json::{Map, Value, json};
 
-use crate::args::{
-    Analysis, BackendChoice as Choice, Command, Creation, Duplicates, Force, ImportArgs,
-};
-use crate::daemon::{self, Instance};
+use crate::args::{Analysis, Command, Creation, Duplicates, Force, ImportArgs};
+use crate::daemon;
 use crate::env::{Env, SCRIPT_NAME, Selection};
 use crate::error::{CliError, Exit};
 
@@ -34,23 +32,16 @@ const SCRIPT_MARK: &str = "HYDRA-CLI-JSON ";
 /// The output cap asked of the `script` command; a larger answer is refused, never cut.
 const SCRIPT_MAX_CHARS: u64 = 16_000_000;
 
+/// The `backend` printed in results: the Java daemon.
+const BACKEND: &str = "full";
+
 /// A command's answer and who gave it.
 #[derive(Debug)]
 pub struct Outcome {
-    /// `full`, `lite`, or `none` for commands that need no daemon.
+    /// `full`, or `none` for commands that need no daemon.
     pub backend: &'static str,
     /// The command's result.
     pub result: Value,
-}
-
-/// Whether `hydra-lite` could answer a command.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Capability {
-    /// The lite daemon's protocol subset covers it (`open_project`, `open_program`, `list`,
-    /// `info`, `functions`).
-    LiteCapable,
-    /// Only the full daemon can.
-    FullOnly,
 }
 
 /// Which program a script runs against.
@@ -81,14 +72,12 @@ pub fn run(env: &Env, command: &Command) -> Result<Outcome, CliError> {
         Command::Open { path, creation } => open(env, path, *creation),
         Command::Import(args) => import(env, args),
         Command::Analyze { timeout_s } => analyze(env, *timeout_s),
-        Command::Info => on_program(env, Capability::LiteCapable, Scope::Program, |s| {
-            call(s, env, "info", Map::new())
-        }),
+        Command::Info => on_program(env, Scope::Program, |s| call(s, env, "info", Map::new())),
         Command::List {
             folder,
             limit,
             offset,
-        } => on_program(env, Capability::LiteCapable, Scope::Project, |s| {
+        } => on_program(env, Scope::Project, |s| {
             let mut f = Map::new();
             put_text(&mut f, "folder", folder.as_deref());
             put_number(&mut f, "limit", *limit);
@@ -99,7 +88,7 @@ pub fn run(env: &Env, command: &Command) -> Result<Outcome, CliError> {
             contains,
             limit,
             offset,
-        } => on_program(env, Capability::LiteCapable, Scope::Program, |s| {
+        } => on_program(env, Scope::Program, |s| {
             let mut f = Map::new();
             put_text(&mut f, "contains", contains.as_deref());
             put_number(&mut f, "limit", *limit);
@@ -110,7 +99,7 @@ pub fn run(env: &Env, command: &Command) -> Result<Outcome, CliError> {
             target,
             timeout_s,
             max_chars,
-        } => on_program(env, Capability::FullOnly, Scope::Program, |s| {
+        } => on_program(env, Scope::Program, |s| {
             let mut f = Map::new();
             let key = if looks_like_address(target) {
                 "address"
@@ -122,11 +111,9 @@ pub fn run(env: &Env, command: &Command) -> Result<Outcome, CliError> {
             put_number(&mut f, "maxChars", *max_chars);
             call(s, env, "decompile", f)
         }),
-        Command::Script { op, target, opts } => {
-            on_program(env, Capability::FullOnly, Scope::Program, |s| {
-                script(s, env, op, target.as_deref(), opts)
-            })
-        }
+        Command::Script { op, target, opts } => on_program(env, Scope::Program, |s| {
+            script(s, env, op, target.as_deref(), opts)
+        }),
         Command::Version | Command::Help => Ok(Outcome {
             backend: "none",
             result: Value::Null,
@@ -207,47 +194,16 @@ fn bootstrap(session: &Session, env: &Env, scope: Scope, access: Access) -> Resu
     Ok(())
 }
 
-/// Runs `f` against a read-only view of the selected project/program on the right daemon.
-///
-/// `LiteCapable` commands go to `hydra-lite` when it is running (always, with `--backend lite`,
-/// which starts it); a `use_full_daemon` refusal moves the whole sequence to the full daemon.
-fn on_program<F>(env: &Env, capability: Capability, scope: Scope, f: F) -> Result<Outcome, CliError>
+/// Runs `f` against a read-only view of the selected project/program on the daemon.
+fn on_program<F>(env: &Env, scope: Scope, f: F) -> Result<Outcome, CliError>
 where
     F: Fn(&Session) -> Result<Value, CliError>,
 {
-    let run_on = |session: &Session, access: Access| -> Result<Value, CliError> {
-        bootstrap(session, env, scope, access)?;
-        f(session)
-    };
-    if capability == Capability::FullOnly && env.backend == Choice::Lite {
-        return Err(CliError::new(
-            Exit::FullDaemonRequired,
-            "use_full_daemon",
-            "this command needs the full daemon; --backend lite was given",
-        ));
-    }
-    if capability == Capability::LiteCapable && env.backend != Choice::Full {
-        let lite = match env.backend {
-            Choice::Lite => Some(daemon::attach_or_start(env, Instance::Lite)?),
-            _ => daemon::attach(env, Instance::Lite)?,
-        };
-        if let Some(session) = lite {
-            match run_on(&session, Access::ReadOnly) {
-                Ok(result) => {
-                    return Ok(Outcome {
-                        backend: Instance::Lite.label(),
-                        result,
-                    });
-                }
-                Err(e) if e.exit == Exit::FullDaemonRequired && env.backend == Choice::Auto => {}
-                Err(e) => return Err(e),
-            }
-        }
-    }
-    let session = daemon::attach_or_start(env, Instance::Full)?;
-    let result = run_on(&session, Access::ReadOnly)?;
+    let session = daemon::attach_or_start(env)?;
+    bootstrap(&session, env, scope, Access::ReadOnly)?;
+    let result = f(&session)?;
     Ok(Outcome {
-        backend: Instance::Full.label(),
+        backend: BACKEND,
         result,
     })
 }
@@ -372,7 +328,7 @@ fn create_project(env: &Env, project: &str) -> Result<(), CliError> {
             format!("cannot create {dir}: {e}"),
         )
     })?;
-    let session = daemon::attach_or_start(env, Instance::Full)?;
+    let session = daemon::attach_or_start(env)?;
     let args = [
         "create_project".to_owned(),
         format!("dir={}", dir.replace('\\', "/")),
@@ -398,7 +354,7 @@ fn open(env: &Env, path: &str, creation: Creation) -> Result<Outcome, CliError> 
     } else {
         Scope::Project
     };
-    let outcome = on_program(&selected, Capability::LiteCapable, scope, |s| {
+    let outcome = on_program(&selected, scope, |s| {
         let project = s.call("project", Map::new(), Some(selected.deadline_s))?;
         let program = match scope {
             Scope::Program => Some(call(s, &selected, "info", Map::new())?),
@@ -424,7 +380,7 @@ fn import(env: &Env, a: &ImportArgs) -> Result<Outcome, CliError> {
     if !project_exists(&project) {
         create_project(env, &project)?;
     }
-    let session = daemon::attach_or_start(env, Instance::Full)?;
+    let session = daemon::attach_or_start(env)?;
     session.open_project(
         &project,
         Access::Writable,
@@ -458,87 +414,63 @@ fn import(env: &Env, a: &ImportArgs) -> Result<Outcome, CliError> {
         program: program.or_else(|| env.selection.program.clone()),
     })?;
     Ok(Outcome {
-        backend: Instance::Full.label(),
+        backend: BACKEND,
         result,
     })
 }
 
 fn analyze(env: &Env, timeout_s: Option<u64>) -> Result<Outcome, CliError> {
-    let session = daemon::attach_or_start(env, Instance::Full)?;
+    let session = daemon::attach_or_start(env)?;
     bootstrap(&session, env, Scope::Program, Access::Writable)?;
     let mut f = Map::new();
     put_number(&mut f, "timeout", timeout_s);
     let analysis = call(&session, env, "analyze", f)?;
     let save = call(&session, env, "save", Map::new())?;
     Ok(Outcome {
-        backend: Instance::Full.label(),
+        backend: BACKEND,
         result: json!({"analysis": analysis, "save": save}),
     })
 }
 
-/// Every instance a command line addresses, with its session if one is running.
-fn running(env: &Env) -> Vec<(Instance, Result<Option<Session>, CliError>)> {
-    [Instance::Full, Instance::Lite]
-        .into_iter()
-        .map(|i| (i, daemon::attach(env, i)))
-        .collect()
-}
-
 fn status(env: &Env) -> Outcome {
-    let mut daemons = Vec::new();
-    for (instance, attached) in running(env) {
-        let entry = match attached {
-            Ok(Some(session)) => {
-                let detail = if instance == Instance::Full {
-                    call(&session, env, "status", Map::new())
-                        .unwrap_or_else(|e| json!({"error": e.message}))
-                } else {
-                    session.hello().clone()
-                };
-                json!({
-                    "backend": instance.label(),
-                    "instance": instance.name(env),
-                    "running": true,
-                    "endpoint": daemon::public_endpoint(&session),
-                    "detail": detail,
-                })
-            }
-            Ok(None) => json!({
-                "backend": instance.label(),
-                "instance": instance.name(env),
-                "running": false,
-            }),
-            Err(e) => json!({
-                "backend": instance.label(),
-                "instance": instance.name(env),
-                "running": false,
-                "error": {"code": e.code, "message": e.message},
-            }),
-        };
-        daemons.push(entry);
-    }
+    let entry = match daemon::attach(env) {
+        Ok(Some(session)) => json!({
+            "backend": BACKEND,
+            "instance": env.instance,
+            "running": true,
+            "endpoint": daemon::public_endpoint(&session),
+            "detail": call(&session, env, "status", Map::new())
+                .unwrap_or_else(|e| json!({"error": e.message})),
+        }),
+        Ok(None) => json!({
+            "backend": BACKEND,
+            "instance": env.instance,
+            "running": false,
+        }),
+        Err(e) => json!({
+            "backend": BACKEND,
+            "instance": env.instance,
+            "running": false,
+            "error": {"code": e.code, "message": e.message},
+        }),
+    };
     Outcome {
         backend: "none",
         result: json!({
             "state": env.state.display().to_string(),
             "install": env.ghidra.as_ref().map(|p| p.display().to_string()),
             "selection": {"project": env.selection.project, "program": env.selection.program},
-            "daemons": daemons,
+            "daemons": [entry],
         }),
     }
 }
 
 fn start(env: &Env) -> Result<Outcome, CliError> {
-    let instance = if env.backend == crate::args::BackendChoice::Lite {
-        Instance::Lite
-    } else {
-        Instance::Full
-    };
-    let session = daemon::attach_or_start(env, instance)?;
+    let session = daemon::attach_or_start(env)?;
     Ok(Outcome {
-        backend: instance.label(),
+        backend: BACKEND,
         result: json!({
-            "instance": instance.name(env),
+            "instance": env.instance,
             "endpoint": daemon::public_endpoint(&session),
         }),
     })
@@ -547,29 +479,29 @@ fn start(env: &Env) -> Result<Outcome, CliError> {
 fn shutdown(env: &Env, force: Force) -> Result<Outcome, CliError> {
     let mut stopped = Vec::new();
     let mut idle = Vec::new();
-    let mut first_error = None;
-    for (instance, attached) in running(env) {
-        match attached {
-            Ok(Some(session)) => {
-                let mut f = Map::new();
-                f.insert("force".to_owned(), Value::Bool(force == Force::Yes));
-                match call(&session, env, "shutdown", f) {
-                    Ok(_) => stopped.push(instance.label()),
-                    Err(e) if e.code == "closed" => stopped.push(instance.label()),
-                    Err(e) => first_error = first_error.or(Some(e)),
+    match daemon::attach(env) {
+        Ok(Some(session)) => {
+            let mut f = Map::new();
+            f.insert("force".to_owned(), Value::Bool(force == Force::Yes));
+            match call(&session, env, "shutdown", f) {
+                Ok(_) => stopped.push(BACKEND),
+                Err(e) if e.code == "closed" => stopped.push(BACKEND),
+                Err(e) => {
+                    return Err(e.with_hint(
+                        "pass --force to stop a daemon other clients are connected to",
+                    ));
                 }
             }
-            Ok(None) => idle.push(instance.label()),
-            Err(e) => first_error = first_error.or(Some(e)),
+        }
+        Ok(None) => idle.push(BACKEND),
+        Err(e) => {
+            return Err(e.with_hint("pass --force to stop a daemon other clients are connected to"));
         }
     }
-    match first_error {
-        Some(e) => Err(e.with_hint("pass --force to stop a daemon other clients are connected to")),
-        None => Ok(Outcome {
-            backend: "none",
-            result: json!({"stopped": stopped, "notRunning": idle}),
-        }),
-    }
+    Ok(Outcome {
+        backend: "none",
+        result: json!({"stopped": stopped, "notRunning": idle}),
+    })
 }
 
 #[cfg(test)]

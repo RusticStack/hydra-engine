@@ -42,8 +42,6 @@ pub enum Exit {
     NoContext,
     /// The engine refused: `read_only`, `not_owner`, `conflict`, `unsaved_changes`.
     Refused,
-    /// `--backend lite` was asked for something only the full daemon answers.
-    FullDaemonRequired,
 }
 
 impl Exit {
@@ -60,7 +58,6 @@ impl Exit {
             Self::Incompatible => 6,
             Self::NoContext => 7,
             Self::Refused => 8,
-            Self::FullDaemonRequired => 9,
         }
     }
 
@@ -169,7 +166,6 @@ impl From<hydra_client::Error> for CliError {
             "busy" | "cancelled" | "canceled" | code::DEADLINE_EXCEEDED => Exit::Busy,
             code::INCOMPATIBLE => Exit::Incompatible,
             "read_only" | "not_owner" | "conflict" | "unsaved_changes" => Exit::Refused,
-            "use_full_daemon" => Exit::FullDaemonRequired,
             code::IO | code::BAD_ENDPOINT | code::CLOSED | "unauthorized" => Exit::Unavailable,
             _ => Exit::Failed,
         };
@@ -222,7 +218,6 @@ mod tests {
             ("incompatible", Exit::Incompatible),
             ("read_only", Exit::Refused),
             ("conflict", Exit::Refused),
-            ("use_full_daemon", Exit::FullDaemonRequired),
             ("closed", Exit::Unavailable),
             ("failed", Exit::Failed),
             ("something_new", Exit::Failed),
@@ -238,7 +233,6 @@ mod tests {
         assert_eq!(Exit::Ok.number(), 0);
         assert_eq!(Exit::Usage.number(), 2);
         assert_eq!(Exit::Unavailable.number(), 4);
-        assert_eq!(Exit::FullDaemonRequired.number(), 9);
     }
 
     #[test]

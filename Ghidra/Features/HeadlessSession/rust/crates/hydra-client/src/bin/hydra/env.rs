@@ -21,7 +21,7 @@ use std::path::{Path, PathBuf};
 
 use serde_json::{Value, json};
 
-use crate::args::{BackendChoice, Global, StartPolicy};
+use crate::args::{Global, StartPolicy};
 use crate::error::{CliError, Exit};
 
 /// Reads one environment variable.
@@ -56,18 +56,12 @@ pub struct Env {
     pub selection: Selection,
     /// The program named by a flag or variable, not by the context file (what `open` selects).
     pub requested_program: Option<String>,
-    /// The daemon instance name (the full daemon; the lite one adds `-lite`).
+    /// The daemon instance name.
     pub instance: String,
-    /// Which daemon answers.
-    pub backend: BackendChoice,
     /// Whether a missing daemon is started.
     pub start: StartPolicy,
     /// Interpreter for the launcher.
     pub python: Option<String>,
-    /// The `hydra-lite` executable, when one was found.
-    pub lite_bin: Option<PathBuf>,
-    /// The `hydra-front` executable, which teaches `hydra-lite` its identity.
-    pub front_bin: Option<PathBuf>,
     /// Per-request deadline in seconds.
     pub deadline_s: f64,
     /// Where `open` and `import` remember their selection.
@@ -119,24 +113,6 @@ impl Env {
                 })?,
             (None, None) => DEFAULT_DEADLINE_S,
         };
-        let lite_bin = global
-            .lite_bin
-            .clone()
-            .or_else(|| get("HYDRA_LITE").map(PathBuf::from))
-            .or_else(|| {
-                exe.and_then(Path::parent)
-                    .map(|d| d.join("hydra-lite.exe"))
-                    .filter(|p| p.is_file())
-            });
-        let front_bin = global
-            .front_bin
-            .clone()
-            .or_else(|| get("HYDRA_FRONT").map(PathBuf::from))
-            .or_else(|| {
-                exe.and_then(Path::parent)
-                    .map(|d| d.join("hydra-front.exe"))
-                    .filter(|p| p.is_file())
-            });
         Ok(Self {
             state,
             ghidra,
@@ -147,11 +123,8 @@ impl Env {
                 .clone()
                 .or_else(|| get("HYDRA_INSTANCE"))
                 .unwrap_or_else(|| "hydra".to_owned()),
-            backend: global.backend,
             start: global.start,
             python: global.python.clone().or_else(|| get("HYDRA_PYTHON")),
-            lite_bin,
-            front_bin,
             deadline_s,
             context_file,
         })
