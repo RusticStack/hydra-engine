@@ -9,6 +9,7 @@ members = [
     "crates/ghidra-fmt-db",
     "crates/ghidra-fmt-pack",
     "crates/ghidra-progdb",
+    "crates/ghidra-lang",
 ]
 
 [workspace.package]
@@ -27,6 +28,7 @@ ghidra-fmt-btree = { path = "crates/ghidra-fmt-btree" }
 ghidra-fmt-db = { path = "crates/ghidra-fmt-db" }
 ghidra-fmt-pack = { path = "crates/ghidra-fmt-pack" }
 ghidra-progdb = { path = "crates/ghidra-progdb" }
+ghidra-lang = { path = "crates/ghidra-lang" }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
