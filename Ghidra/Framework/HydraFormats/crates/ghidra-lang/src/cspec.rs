@@ -28,7 +28,7 @@ impl fmt::Display for SpecError {
 
 impl std::error::Error for SpecError {}
 
-fn err(message: impl Into<String>) -> SpecError {
+pub(crate) fn err(message: impl Into<String>) -> SpecError {
     SpecError {
         position: 0,
         message: message.into(),

@@ -8,4 +8,5 @@
 
 pub mod assign;
 pub mod cspec;
+pub mod ldefs;
 pub mod xml;
