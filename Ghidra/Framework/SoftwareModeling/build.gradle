@@ -107,3 +107,45 @@ generateGrammarSource {
 }
 // must generate grammar before zipping if we want to include it in the source zip
 zipSourceSubproject.dependsOn generateGrammarSource
+
+/*****************************************************************************************
+ * Hydra Engine: the native byte scanner.
+ *
+ * ghidra.program.database.mem.NativeByteScanner loads hydra_scan.dll (os/<platform>) through
+ * the Java FFM API and ByteScanner.preferred() picks it over the Java implementation when it
+ * loads; both return the same matches in the same order (differential-tested). Without the
+ * library the Java scanner runs, so this task is strictly additive.
+ *
+ * cargoBuildHydraScan builds it with the dependencies pinned in src/main/rust/hydra_scan/Cargo.lock
+ * (--locked); the library goes where Ghidra's natives go (build/os/<platform>, shipped as
+ * os/<platform>). Cargo is found on the PATH, or set CARGO.
+ *****************************************************************************************/
+def scanPlatform = rootProject.getCurrentPlatformName()
+def scanCargoDir = file('build/cargo-scan')
+def scanLibrary = System.mapLibraryName('hydra_scan')
+
+task cargoBuildHydraScan(type: Exec) {
+	group = 'Hydra'
+	description = 'Builds hydra_scan with cargo (release). [Ghidra/Framework/SoftwareModeling/build.gradle]'
+	workingDir file('src/main/rust/hydra_scan')
+	executable System.getenv('CARGO') ?: 'cargo'
+	args 'build', '--release', '--locked'
+	environment 'CARGO_TARGET_DIR', scanCargoDir.path
+	inputs.files(fileTree(file('src/main/rust/hydra_scan')) {
+		include 'Cargo.toml', 'Cargo.lock', 'rustfmt.toml', 'src/**'
+	})
+	outputs.file "${scanCargoDir}/release/${scanLibrary}"
+}
+
+def buildHydraScan = task "buildHydraScan_${scanPlatform}"(type: Copy) {
+	group = 'Hydra'
+	description = "Copies hydra_scan to build/os/${scanPlatform}. [Ghidra/Framework/SoftwareModeling/build.gradle]"
+	from "${scanCargoDir}/release/${scanLibrary}"
+	into "build/os/${scanPlatform}"
+	dependsOn cargoBuildHydraScan
+}
+
+// The install's os/<platform> is copied from build/os/<platform> (distributableGhidraModule.gradle)
+rootProject.tasks.named("assembleDistribution_${scanPlatform}") {
+	dependsOn buildHydraScan
+}

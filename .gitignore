@@ -89,4 +89,4 @@ core.*
 *.egg-info
 __pycache__
 
-gradle.lockfile
+gradle.lockfileGhidra/Framework/SoftwareModeling/src/main/rust/hydra_scan/target/
