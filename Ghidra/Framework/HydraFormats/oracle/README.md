@@ -54,3 +54,20 @@ nanoseconds on stderr) and `ORACLETX_NOSNAP=1` (no `snap`) for timing.
 counterpart of `crates/ghidra-progdb/examples/open_bench.rs`; peak memory is sampled from outside
 (`Process.PeakWorkingSet64`). Use the real `java.exe` of the JDK, not the `javapath` shim, which
 starts the JVM as a child process.
+
+`OracleRegisters.java` and `OracleProto.java` serve the `ghidra-lang` crate (both default
+package, same classpath recipe as `OracleProgram`):
+
+    javac -cp "$CP" -d out OracleRegisters.java OracleProto.java
+    java -cp "out;$CP" OracleRegisters <db.gbf> 2>/dev/null | grep -v -E "^(INFO|WARN|ERROR|DEBUG) " > registers-x86-64.txt
+    java -cp "out;$CP" OracleProto <db.gbf> 2>/dev/null | grep -v -E "^(INFO|WARN|ERROR|DEBUG) " > oracleproto-x86-64-win.txt
+
+`OracleRegisters` dumps the language's register table (`name offset size`, hex) for the
+program's language; `ghidra-lang` consumes it as the register-resolution input the compiled
+sleigh would otherwise supply. `OracleProto` dumps the default prototype model's resolved
+parameter entries and the outcome of assigning storage for a matrix of datatype lists
+(primitives, floats, structs in input and output positions); the crate's
+`tests/oracle_diff.rs` must reproduce it byte for byte. The committed copies in
+`crates/ghidra-lang/testdata/` were generated against `testdata/synth/progdb-synth-34.gbf`
+(x86-64, windows compiler spec); regenerate both when the sleigh definitions or the cspec
+change upstream.
