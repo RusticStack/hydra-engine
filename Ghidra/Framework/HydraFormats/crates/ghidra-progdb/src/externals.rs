@@ -161,8 +161,10 @@ pub(crate) fn locations(
             source: s.source,
             is_function: s.symbol_type == 5,
             namespace_path: match symbols.get(s.parent_id) {
+                // `ExternalLocation.getParentNameSpace().getName(true)`: the parent namespace
+                // path, "Global" when the location lives in the global namespace.
                 Some(parent) if s.parent_id != 0 => symbols.path(parent),
-                _ => String::new(),
+                _ => "Global".to_string(),
             },
         })
         .collect();
