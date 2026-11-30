@@ -135,7 +135,8 @@ def sc_format_fork(c, R):
            mode="full", writable=False, note="a plain fork: the v3 report")
     want = ["project", "path", "gpr", "name", "writable", "source", "baseRevision", "mode",
             "method", "cloned", "clonedBy", "bytes", "files", "copyMs", "freeSpaceUsedBytes",
-            "depth", "sidecar", "ms", "purpose", "cost", "warnings", "sidecarState", "info"]
+            "depth", "sidecar", "ms", "linked", "linkedBytes", "purpose", "cost", "warnings",
+            "sidecarState", "info"]
     if list(r) != want:
         raise Fail(f"e2: fork reply keys {list(r)}")
     if list(r["cost"]) != ["bytes", "mb", "files", "sameVolume", "sourceFileSystem",

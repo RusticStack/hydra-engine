@@ -218,6 +218,9 @@ VOLATILE = {
     "lockedMs", "freeSpaceUsedBytes", "clonedBy", "cloned", "method", "trace",
     "startedMs", "runningMs", "queuedMs", "waitMs", "durationMs", "limitBytes",
     "freeBytes", "destFreeBytes", "lockFile", "user", "host", "machine", "time", "timestamp",
+    # Daemon statistics whose figures follow what the background prefetcher had finished when the
+    # status was read, which is scheduling-dependent even within one build.
+    "prefetched", "answeredQueries",
 }
 VOLATILE.add("at")
 VOLATILE_SUFFIX = re.compile(r"(Ms|MsAgo|Mb|PerMb|Seconds|Bytes)$")

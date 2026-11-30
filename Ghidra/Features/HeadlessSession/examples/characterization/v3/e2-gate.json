@@ -35,7 +35,7 @@
       "programDb": {
        "min": 32,
        "max": 32,
-       "current": 33
+       "current": 34
       },
       "dataTypeDb": {
        "min": 2,
@@ -72,7 +72,7 @@
     "ok": false,
     "error": {
      "code": "backup_required",
-     "message": "flow_fixture.exe in <WORK>/e2gate was saved by an older Ghidra (program database version 32, this engine 33); upgrading it is one-way and the project is not a disposable fork. Make a verified backup first (fork_project with \"purpose\":\"backup\") and pass its backup.json as \"backup\"",
+     "message": "flow_fixture.exe in <WORK>/e2gate was saved by an older Ghidra (program database version 32, this engine 34); upgrading it is one-way and the project is not a disposable fork. Make a verified backup first (fork_project with \"purpose\":\"backup\") and pass its backup.json as \"backup\"",
      "details": {
       "project": "p1",
       "program": "p1:/flow_fixture.exe",
@@ -80,7 +80,7 @@
        "programDb": {
         "min": 32,
         "max": 32,
-        "current": 33
+        "current": 34
        },
        "dataTypeDb": {
         "min": 2,
@@ -163,7 +163,7 @@
       "programDb": {
        "min": 32,
        "max": 32,
-       "current": 33
+       "current": 34
       },
       "dataTypeDb": {
        "min": 2,
@@ -306,7 +306,7 @@
       "programDb": {
        "min": 32,
        "max": 32,
-       "current": 33
+       "current": 34
       },
       "dataTypeDb": {
        "min": 2,
@@ -354,7 +354,7 @@
      "compiler": "windows",
      "imageBase": "0x140000000",
      "format": "Portable Executable (PE)",
-     "executable": "/_golden/fixtures-build/x64/flow_fixture.exe",
+     "executable": "/D:/Projects/Hydra/_golden/fixtures-build/x64/flow_fixture.exe",
      "sha256": "d105b8ad8a5f549a8a2c205e95f71e1b84bcc7ec183f63ea9804442be855179b",
      "md5": "a961654c7a69682ad7adcd1f6d5d5172",
      "functions": 311,
@@ -395,7 +395,7 @@
      "revision": "<rev4>",
      "projectRevision": "<rev5>",
      "savedSeq": 0,
-     "upgradeStamp": "Hydra 12.3-hydra.dev upgrade from 32; backup 6 | headless session"
+     "upgradeStamp": "Hydra <hydra-version> upgrade from 32; backup 6 | headless session"
     },
     "ms": "<masked>"
    },

@@ -32,9 +32,9 @@
      "fork": null,
      "format": {
       "programDb": {
-       "min": 33,
-       "max": 33,
-       "current": 33
+       "min": 34,
+       "max": 34,
+       "current": 34
       },
       "dataTypeDb": {
        "min": 3,
@@ -99,6 +99,8 @@
      "depth": 1,
      "sidecar": "<WORK>/e2seal-gen/Fixture.fork.json",
      "ms": "<masked>",
+     "linked": 9,
+     "linkedBytes": "<masked>",
      "purpose": "generation",
      "cost": {
       "bytes": "<masked>",
@@ -158,9 +160,9 @@
       },
       "format": {
        "programDb": {
-        "min": 33,
-        "max": 33,
-        "current": 33
+        "min": 34,
+        "max": 34,
+        "current": 34
        },
        "dataTypeDb": {
         "min": 3,
@@ -221,6 +223,8 @@
     "copyMs": "<masked>",
     "freeSpaceUsedBytes": "<masked>",
     "depth": 1,
+    "linked": 9,
+    "linkedBytes": "<masked>",
     "lineage": "L-char",
     "forkId": "<masked>",
     "state": "candidate"
@@ -334,6 +338,8 @@
     "copyMs": "<masked>",
     "freeSpaceUsedBytes": "<masked>",
     "depth": 1,
+    "linked": 9,
+    "linkedBytes": "<masked>",
     "lineage": "L-char",
     "forkId": "<masked>",
     "state": "complete"
@@ -447,9 +453,9 @@
      },
      "format": {
       "programDb": {
-       "min": 33,
-       "max": 33,
-       "current": 33
+       "min": 34,
+       "max": 34,
+       "current": 34
       },
       "dataTypeDb": {
        "min": 3,

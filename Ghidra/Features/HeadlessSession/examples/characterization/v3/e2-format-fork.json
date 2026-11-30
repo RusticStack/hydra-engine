@@ -32,9 +32,9 @@
      "fork": null,
      "format": {
       "programDb": {
-       "min": 33,
-       "max": 33,
-       "current": 33
+       "min": 34,
+       "max": 34,
+       "current": 34
       },
       "dataTypeDb": {
        "min": 3,
@@ -98,6 +98,8 @@
      "depth": 1,
      "sidecar": "<WORK>/e2-out/plain/Fixture.fork.json",
      "ms": "<masked>",
+     "linked": 9,
+     "linkedBytes": "<masked>",
      "purpose": "fork",
      "cost": {
       "bytes": "<masked>",
@@ -157,9 +159,9 @@
       },
       "format": {
        "programDb": {
-        "min": 33,
-        "max": 33,
-        "current": 33
+        "min": 34,
+        "max": 34,
+        "current": 34
        },
        "dataTypeDb": {
         "min": 3,
@@ -220,6 +222,8 @@
     "copyMs": "<masked>",
     "freeSpaceUsedBytes": "<masked>",
     "depth": 1,
+    "linked": 9,
+    "linkedBytes": "<masked>",
     "forkId": "<masked>",
     "state": "complete"
    }
@@ -278,9 +282,9 @@
      },
      "format": {
       "programDb": {
-       "min": 33,
-       "max": 33,
-       "current": 33
+       "min": 34,
+       "max": 34,
+       "current": 34
       },
       "dataTypeDb": {
        "min": 3,
@@ -442,7 +446,7 @@
     "engine": {
      "dbVersions": {
       "dataTypes": 3,
-      "program": 33
+      "program": 34
      },
      "ghidraVersion": "<masked>",
      "hydraVersion": "<masked>"
@@ -532,8 +536,8 @@
     },
     "stored": {
      "programDb": {
-      "max": 33,
-      "min": 33
+      "max": 34,
+      "min": 34
      },
      "programs": 2,
      "scanned": 2,
