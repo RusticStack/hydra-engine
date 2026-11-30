@@ -367,8 +367,19 @@ pub fn assign_output(
     status: &mut [i32],
     pointer_size: u32,
 ) -> (Assign, Option<ParamStorage>) {
+    let (code, storage, _) = assign_output_full(output_list, dt, status, pointer_size);
+    (code, storage)
+}
+
+/// Like [`assign_output`] but also reports whether the hidden-return conversion fired.
+pub fn assign_output_full(
+    output_list: &ParamList,
+    dt: &DataTypeSpec,
+    status: &mut [i32],
+    pointer_size: u32,
+) -> (Assign, Option<ParamStorage>, bool) {
     if dt.class == TypeClass::Void {
-        return (Assign::Success, None);
+        return (Assign::Success, None, false);
     }
     let (code, storage) = assign_address(output_list, dt, status, pointer_size);
     let hidden = matches!(
@@ -376,12 +387,12 @@ pub fn assign_output(
         Assign::Fail | Assign::HiddenRetPtrParam | Assign::HiddenRetSpecialReg
     );
     if !hidden {
-        return (code, storage);
+        return (code, storage, false);
     }
     // Convert to pointer-to-type and assign the pointer in the output list.
     let ptrdt = DataTypeSpec::ptr(pointer_size);
     let (_, storage2) = assign_address(output_list, &ptrdt, status, pointer_size);
-    (Assign::Success, storage2)
+    (Assign::Success, storage2, true)
 }
 
 /// The outcome of assigning a full prototype: return storage plus one entry per input
@@ -393,6 +404,23 @@ pub fn assign_prototype(
     types: &[DataTypeSpec],
     pointer_size: u32,
 ) -> Vec<Option<ParamStorage>> {
+    assign_prototype_auto(input_list, output_list, types, pointer_size, false)
+}
+
+/// Full prototype assignment mirroring `getStorageLocations(program, types, addAutoParams, _)`.
+///
+/// With `auto_params`, when the return type needs a hidden return pointer, the pointer is
+/// inserted as an extra input parameter at position 0: it is assigned in the input list
+/// before the real parameters (consuming their slots), and the result vector carries it as
+/// element 1. (The `this`-pointer auto parameter of instance methods is prototype-driven
+/// and not part of this port yet.)
+pub fn assign_prototype_auto(
+    input_list: &ParamList,
+    output_list: &ParamList,
+    types: &[DataTypeSpec],
+    pointer_size: u32,
+    auto_params: bool,
+) -> Vec<Option<ParamStorage>> {
     let mut input_status = vec![0i32; input_list.numgroup];
     let mut output_status = vec![0i32; output_list.numgroup];
     let mut res = Vec::new();
@@ -400,9 +428,19 @@ pub fn assign_prototype(
         return res;
     }
     // Element 0 is the return datatype, assigned in the output list.
-    let (code, storage) = assign_output(output_list, &types[0], &mut output_status, pointer_size);
+    let (code, storage, hidden) =
+        assign_output_full(output_list, &types[0], &mut output_status, pointer_size);
     let _ = code;
     res.push(storage);
+    // With automatic parameters a hidden return pointer is inserted as the first input
+    // parameter and consumes input slots ahead of the real parameters.
+    let mut extra_slot = false;
+    if auto_params && hidden {
+        let ptrdt = DataTypeSpec::ptr(pointer_size);
+        let (_, hstorage) = assign_address(input_list, &ptrdt, &mut input_status, pointer_size);
+        res.push(hstorage);
+        extra_slot = true;
+    }
     // The rest are input parameters in order. Java's assignMap does not continue after
     // the first FAIL or NO_ASSIGNMENT; remaining positions stay unassigned.
     for dt in &types[1..] {
@@ -412,8 +450,10 @@ pub fn assign_prototype(
         }
         res.push(storage);
     }
-    // Fill any unassigned positions with None.
-    while res.len() < types.len() {
+    // Fill any unassigned positions with None. With the hidden pointer inserted the result
+    // is one element longer than the type list.
+    let want = types.len() + usize::from(extra_slot);
+    while res.len() < want {
         res.push(None);
     }
     res

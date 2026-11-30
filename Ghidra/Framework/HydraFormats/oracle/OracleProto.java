@@ -173,6 +173,28 @@ public class OracleProto {
 					Structure struct = new StructureDataType("s" + sz[0], sz[0], dtm);
 					assignCase(p, proto, "struct" + sz[0], new DataType[] { struct });
 				}
+				// Hidden-return interaction: a struct return type consuming an input slot
+				// shifts the input parameters. These cases pin the hidden-pointer allocation.
+				for (int sz : new int[] { 3, 9, 12 }) {
+					Structure struct = new StructureDataType("hr" + sz, sz, dtm);
+					assignCase(p, proto, "structret" + sz + "-int", new DataType[] { struct, intT });
+					assignCase(p, proto, "structret" + sz + "-int-int",
+						new DataType[] { struct, intT, intT });
+					assignCase(p, proto, "structret" + sz + "-float",
+						new DataType[] { struct, floatT });
+				}
+				// The auto-parameter path: hidden return pointers are inserted as input
+				// parameters and consume input slots.
+				for (int sz : new int[] { 3, 9 }) {
+					Structure struct = new StructureDataType("ahr" + sz, sz, dtm);
+					assignCaseAuto(p, proto, "auto-structret" + sz + "-int",
+						new DataType[] { struct, intT }, true);
+					assignCaseAuto(p, proto, "auto-structret" + sz + "-int-int",
+						new DataType[] { struct, intT, intT }, true);
+				}
+				assignCaseAuto(p, proto, "auto-int-x2", new DataType[] { intT, intT }, true);
+				assignCaseAuto(p, proto, "auto-struct4-int",
+					new DataType[] { new StructureDataType("as4", 4, dtm), intT }, true);
 				// Mixed pairs/triples probing group interaction.
 				assignCase(p, proto, "int-float-int", new DataType[] { intT, floatT, intT });
 				// Structs in input positions: conversion rules and value passing. Element 0
@@ -210,9 +232,14 @@ public class OracleProto {
 	}
 
 	private static void assignCase(ProgramDB p, PrototypeModel proto, String tag, DataType[] dts) {
+		assignCaseAuto(p, proto, tag, dts, false);
+	}
+
+	private static void assignCaseAuto(ProgramDB p, PrototypeModel proto, String tag, DataType[] dts,
+			boolean auto) {
 		StringBuilder sb = new StringBuilder(tag + ":");
 		try {
-			VariableStorage[] res = proto.getStorageLocations(p, dts, false, false);
+			VariableStorage[] res = proto.getStorageLocations(p, dts, auto, false);
 			for (VariableStorage vs : res) {
 				sb.append(" ").append(describeStorage(vs, p));
 			}

@@ -85,6 +85,21 @@ struct17: RAX
 struct18: RAX
 struct19: RAX
 struct20: RAX
+structret3-int: RAX ECX
+structret3-int-int: RAX ECX EDX
+structret3-float: RAX XMM0_Da
+structret9-int: RAX ECX
+structret9-int-int: RAX ECX EDX
+structret9-float: RAX XMM0_Da
+structret12-int: RAX ECX
+structret12-int-int: RAX ECX EDX
+structret12-float: RAX XMM0_Da
+auto-structret3-int: RAX RCX EDX
+auto-structret3-int-int: RAX RCX EDX R8D
+auto-structret9-int: RAX RCX EDX
+auto-structret9-int-int: RAX RCX EDX R8D
+auto-int-x2: EAX ECX
+auto-struct4-int: EAX ECX
 int-float-int: EAX XMM0_Da EDX
 int-struct1: EAX CL
 int-struct2: EAX CX

@@ -122,6 +122,23 @@ fn case(
     matrix_lines.push('\n');
 }
 
+fn case_auto(
+    matrix_lines: &mut String,
+    proto: &PrototypeModel,
+    table: &RegisterTable,
+    tag: &str,
+    types: &[DataTypeSpec],
+) {
+    let res = ghidra_lang::assign::assign_prototype_auto(&proto.input, &proto.output, types, 8, true);
+    matrix_lines.push_str(tag);
+    matrix_lines.push(':');
+    for storage in res.iter() {
+        matrix_lines.push(' ');
+        matrix_lines.push_str(&render_storage(storage, table));
+    }
+    matrix_lines.push('\n');
+}
+
 fn retcase(
     matrix_lines: &mut String,
     proto: &PrototypeModel,
@@ -204,6 +221,53 @@ fn oracle_x86_64_win_matches() {
             &[DataTypeSpec::structure(size)],
         );
     }
+    for size in [3u32, 9, 12] {
+        case(
+            &mut m,
+            proto,
+            &table,
+            &format!("structret{size}-int"),
+            &[DataTypeSpec::structure(size), int_t],
+        );
+        case(
+            &mut m,
+            proto,
+            &table,
+            &format!("structret{size}-int-int"),
+            &[DataTypeSpec::structure(size), int_t, int_t],
+        );
+        case(
+            &mut m,
+            proto,
+            &table,
+            &format!("structret{size}-float"),
+            &[DataTypeSpec::structure(size), float_t],
+        );
+    }
+    for size in [3u32, 9] {
+        case_auto(
+            &mut m,
+            proto,
+            &table,
+            &format!("auto-structret{size}-int"),
+            &[DataTypeSpec::structure(size), int_t],
+        );
+        case_auto(
+            &mut m,
+            proto,
+            &table,
+            &format!("auto-structret{size}-int-int"),
+            &[DataTypeSpec::structure(size), int_t, int_t],
+        );
+    }
+    case_auto(&mut m, proto, &table, "auto-int-x2", &[int_t, int_t]);
+    case_auto(
+        &mut m,
+        proto,
+        &table,
+        "auto-struct4-int",
+        &[DataTypeSpec::structure(4), int_t],
+    );
     case(&mut m, proto, &table, "int-float-int", &[int_t, float_t, int_t]);
     for size in 1..=12u32 {
         case(
