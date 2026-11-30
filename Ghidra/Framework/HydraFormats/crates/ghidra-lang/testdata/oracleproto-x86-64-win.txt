@@ -86,6 +86,30 @@ struct18: RAX
 struct19: RAX
 struct20: RAX
 int-float-int: EAX XMM0_Da EDX
+int-struct1: EAX CL
+int-struct2: EAX CX
+int-struct3: EAX RCX
+int-struct4: EAX ECX
+int-struct5: EAX RCX
+int-struct6: EAX RCX
+int-struct7: EAX RCX
+int-struct8: EAX RCX
+int-struct9: EAX RCX
+int-struct10: EAX RCX
+int-struct11: EAX RCX
+int-struct12: EAX RCX
+int-struct1-int: EAX CL EDX
+int-struct2-int: EAX CX EDX
+int-struct3-int: EAX RCX EDX
+int-struct4-int: EAX ECX EDX
+int-struct5-int: EAX RCX EDX
+int-struct6-int: EAX RCX EDX
+int-struct7-int: EAX RCX EDX
+int-struct8-int: EAX RCX EDX
+int-struct9-int: EAX RCX EDX
+int-struct10-int: EAX RCX EDX
+int-struct11-int: EAX RCX EDX
+int-struct12-int: EAX RCX EDX
 float-float-int: XMM0_Da XMM0_Da EDX
 ptr-ptr-ptr-ptr-ptr: EAX ECX EDX R8D R9D
 return:

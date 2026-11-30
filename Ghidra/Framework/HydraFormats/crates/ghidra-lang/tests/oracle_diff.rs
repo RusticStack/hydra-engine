@@ -205,6 +205,24 @@ fn oracle_x86_64_win_matches() {
         );
     }
     case(&mut m, proto, &table, "int-float-int", &[int_t, float_t, int_t]);
+    for size in 1..=12u32 {
+        case(
+            &mut m,
+            proto,
+            &table,
+            &format!("int-struct{size}"),
+            &[int_t, DataTypeSpec::structure(size)],
+        );
+    }
+    for size in 1..=12u32 {
+        case(
+            &mut m,
+            proto,
+            &table,
+            &format!("int-struct{size}-int"),
+            &[int_t, DataTypeSpec::structure(size), int_t],
+        );
+    }
     case(&mut m, proto, &table, "float-float-int", &[float_t, float_t, int_t]);
     case(
         &mut m,

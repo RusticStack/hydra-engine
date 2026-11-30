@@ -175,6 +175,17 @@ public class OracleProto {
 				}
 				// Mixed pairs/triples probing group interaction.
 				assignCase(p, proto, "int-float-int", new DataType[] { intT, floatT, intT });
+				// Structs in input positions: conversion rules and value passing. Element 0
+				// is the return type (int), the struct is an input parameter.
+				for (int sz = 1; sz <= 12; sz++) {
+					Structure struct = new StructureDataType("is" + sz, sz, dtm);
+					assignCase(p, proto, "int-struct" + sz, new DataType[] { intT, struct });
+				}
+				for (int sz = 1; sz <= 12; sz++) {
+					Structure struct = new StructureDataType("ims" + sz, sz, dtm);
+					assignCase(p, proto, "int-struct" + sz + "-int",
+						new DataType[] { intT, struct, intT });
+				}
 				assignCase(p, proto, "float-float-int",
 					new DataType[] { floatT, floatT, intT });
 				assignCase(p, proto, "ptr-ptr-ptr-ptr-ptr",
