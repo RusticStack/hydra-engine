@@ -93,6 +93,9 @@ pub struct Symbol {
     pub library_path: Option<String>,
     /// Library ordinal (version 5 tables only), when set.
     pub library_ordinal: Option<i32>,
+    /// Id of the library symbol this symbol is external in (version 6 tables only, GP-7111),
+    /// when set.
+    pub library_id: Option<i64>,
 }
 
 impl Symbol {
@@ -132,6 +135,7 @@ pub(crate) fn read_symbols<S: BufferStore>(
         .map_err(|_| ProgError::MissingTable("Symbols".into()))?;
     let c = Cols::new(table.schema());
     let has_ordinal = c.index("LibOrdinal").is_ok();
+    let has_library_id = c.index("LIBRARY_ID").is_ok();
     let mut out = Vec::new();
     for rec in table.records()? {
         let rec = rec?;
@@ -165,6 +169,11 @@ pub(crate) fn read_symbols<S: BufferStore>(
             library_path: c.string(&rec, "LibPath")?,
             library_ordinal: if has_ordinal {
                 c.int(&rec, "LibOrdinal")?
+            } else {
+                None
+            },
+            library_id: if has_library_id {
+                c.long(&rec, "LIBRARY_ID")?
             } else {
                 None
             },

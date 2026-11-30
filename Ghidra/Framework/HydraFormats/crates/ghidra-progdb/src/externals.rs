@@ -129,17 +129,25 @@ pub(crate) fn libraries(all: &[Symbol]) -> Vec<ExternalLibrary> {
     out
 }
 
-/// External locations directly under a library (`ExternalManager.getExternalLocations(name)`
-/// walks the library's own children only), symbol id ascending.
+/// The external locations of a library (`ExternalManager.getExternalLocations(name)`), symbol id
+/// ascending. Version 5 tables parent external locations to the library symbol, and Java walks
+/// the library's own children only; version 6 tables (GP-7111, database version 34) tag the
+/// locations with the library id in the LIBRARY_ID column and parent them to a real namespace,
+/// and Java iterates the symbols of the library. The two shapes never mix: version 5 has no
+/// LIBRARY_ID column and version 6 parents nothing under a library.
 pub(crate) fn locations(
     symbols: &SymbolTable,
     map: &AddressMap,
     library: &Symbol,
 ) -> Vec<ExternalLocation> {
     let mut out: Vec<ExternalLocation> = symbols
-        .children(library.id)
-        .into_iter()
-        .filter(|s| matches!(s.symbol_type, 0 | 5) && s.is_external_address())
+        .all()
+        .iter()
+        .filter(|s| {
+            matches!(s.symbol_type, 0 | 5)
+                && s.is_external_address()
+                && (s.library_id == Some(library.id) || s.parent_id == library.id)
+        })
         .map(|s| ExternalLocation {
             symbol_id: s.id,
             library: library.name.clone(),
@@ -152,7 +160,12 @@ pub(crate) fn locations(
             external_address: s.address.clone(),
             source: s.source,
             is_function: s.symbol_type == 5,
-            namespace_path: symbols.path(library),
+            namespace_path: match symbols.get(s.parent_id) {
+                // `ExternalLocation.getParentNameSpace().getName(true)`: the parent namespace
+                // path, "Global" when the location lives in the global namespace.
+                Some(parent) if s.parent_id != 0 => symbols.path(parent),
+                _ => "Global".to_string(),
+            },
         })
         .collect();
     out.sort_by_key(|l| l.symbol_id);

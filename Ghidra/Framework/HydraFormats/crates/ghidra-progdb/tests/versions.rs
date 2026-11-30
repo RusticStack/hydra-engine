@@ -69,10 +69,10 @@ fn current_and_older_readable_versions_open() {
 
 #[test]
 fn newer_version_is_refused() {
-    match open(&with_version("34", "v34.gbf")) {
+    match open(&with_version("35", "v35.gbf")) {
         Err(ProgError::NewerVersion {
-            stored: 34,
-            supported: 33,
+            stored: 35,
+            supported: 34,
         }) => {}
         other => panic!("{:?}", other.err()),
     }

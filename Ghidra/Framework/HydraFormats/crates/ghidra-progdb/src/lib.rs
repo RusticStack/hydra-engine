@@ -56,7 +56,7 @@ pub use symtab::SymbolTable;
 pub type Result<T> = std::result::Result<T, ProgError>;
 
 /// `ProgramDB.DB_VERSION`: the newest database version this port understands.
-pub const DB_VERSION: i32 = 33;
+pub const DB_VERSION: i32 = 34;
 
 /// `ProgramDB.UPGRADE_REQUIRED_BEFORE_VERSION`: databases older than this need a Java upgrade
 /// before they can be read at all.
@@ -148,7 +148,7 @@ impl<S: BufferStore> ProgramDb<S> {
         };
         expect("Memory Blocks", &[3])?;
         expect("Sub Memory Blocks", &[3])?;
-        expect("Symbols", &[4, 5])?;
+        expect("Symbols", &[4, 5, 6])?;
         // listing tables are created on demand, so they may be absent
         let optional = |name: &str, versions: &[i32]| -> Result<()> {
             match self.db.table(name) {

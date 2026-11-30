@@ -10,11 +10,11 @@ use ghidra_fmt_gbf::BufferFile;
 use ghidra_progdb::{Address, AddressSpaces, ProgramDb, RefKind, SpaceDef};
 
 fn fixture(dir: &str) -> PathBuf {
-    if dir == "synth-33" || dir == "overlay-33" {
-        let file = if dir == "synth-33" {
-            "progdb-synth-33.gbf"
-        } else {
-            "progdb-overlay-33.gbf"
+    if dir == "synth-33" || dir == "synth-34" || dir == "overlay-33" {
+        let file = match dir {
+            "synth-33" => "progdb-synth-33.gbf",
+            "synth-34" => "progdb-synth-34.gbf",
+            _ => "progdb-overlay-33.gbf",
         };
         return Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../../testdata/synth")
@@ -955,6 +955,14 @@ fn overlay_and_mapped_blocks_match_java() {
 #[test]
 fn synthetic_v33_fixture_matches_java() {
     check("synth-33");
+}
+
+/// The synthetic fixture upgraded to database version 34 by the merged engine
+/// (`oracle/OracleUpgrade.java`): GP-7111 symbol schema v6, libraries are no longer namespaces
+/// and external locations carry the library id in the LIBRARY_ID column.
+#[test]
+fn synthetic_v34_fixture_matches_java() {
+    check("synth-34");
 }
 
 #[test]
