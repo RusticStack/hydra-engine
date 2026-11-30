@@ -276,20 +276,6 @@ impl ParamEntry {
         self.flags & IS_STACKSPILL != 0
     }
 
-    fn space_name(&self) -> &str {
-        match &self.address {
-            EntryAddress::Simple(v) => &v.space,
-            EntryAddress::Join { .. } => "join",
-        }
-    }
-
-    fn base_offset(&self) -> u64 {
-        match &self.address {
-            EntryAddress::Simple(v) => v.offset,
-            EntryAddress::Join { .. } => 0,
-        }
-    }
-
     /// Does this entry's range intersect `[offset, offset+size)` in the same space.
     /// Mirrors Java `intersects` for the non-join case; join entries test their pieces.
     pub fn intersects(&self, space: &str, offset: u64, size: u64) -> bool {

@@ -294,7 +294,6 @@ fn decode_entities(raw: &[u8]) -> Result<String, String> {
             None => return Err("unterminated entity reference".to_string()),
         };
         let entity = &rest[..semi];
-        let mut handled = true;
         match entity {
             "lt" => out.push('<'),
             "gt" => out.push('>'),
@@ -302,21 +301,18 @@ fn decode_entities(raw: &[u8]) -> Result<String, String> {
             "quot" => out.push('"'),
             "apos" => out.push('\''),
             _ => {
-                handled = false;
-                if let Some(num) = entity.strip_prefix("#x").or_else(|| entity.strip_prefix("#X"))
+                let decoded = if let Some(num) =
+                    entity.strip_prefix("#x").or_else(|| entity.strip_prefix("#X"))
                 {
-                    if let Some(c) = u32::from_str_radix(num, 16).ok().and_then(char::from_u32) {
-                        out.push(c);
-                        handled = true;
-                    }
+                    u32::from_str_radix(num, 16).ok().and_then(char::from_u32)
                 } else if let Some(num) = entity.strip_prefix('#') {
-                    if let Some(c) = num.parse::<u32>().ok().and_then(char::from_u32) {
-                        out.push(c);
-                        handled = true;
-                    }
-                }
-                if !handled {
-                    return Err(format!("unknown or bad entity '&{entity};'"));
+                    num.parse::<u32>().ok().and_then(char::from_u32)
+                } else {
+                    None
+                };
+                match decoded {
+                    Some(c) => out.push(c),
+                    None => return Err(format!("unknown or bad entity '&{entity};'")),
                 }
             }
         }
