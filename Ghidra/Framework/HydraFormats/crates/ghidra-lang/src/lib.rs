@@ -9,4 +9,5 @@
 pub mod assign;
 pub mod cspec;
 pub mod ldefs;
+pub mod pspec;
 pub mod xml;
