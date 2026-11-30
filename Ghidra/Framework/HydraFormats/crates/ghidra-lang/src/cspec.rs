@@ -266,7 +266,8 @@ impl ParamEntry {
         self.flags & IS_BIG_ENDIAN != 0
     }
 
-    fn is_left_justified(&self) -> bool {
+    /// True if values are left justified in their slot (little endian or forced).
+    pub fn is_left_justified(&self) -> bool {
         (self.flags & IS_BIG_ENDIAN) == 0 || (self.flags & FORCE_LEFT_JUSTIFY) != 0
     }
 

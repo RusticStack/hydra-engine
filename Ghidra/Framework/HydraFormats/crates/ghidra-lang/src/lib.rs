@@ -6,5 +6,6 @@
 //! differential test comparing what this crate computes with what the Java engine reports
 //! for the same inputs (see the crate's `oracle/` harness in HydraFormats).
 
+pub mod assign;
 pub mod cspec;
 pub mod xml;

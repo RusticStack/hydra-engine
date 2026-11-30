@@ -1,0 +1,117 @@
+prototype=__fastcall
+extrapop=8
+stackshift=8
+input numgroup=5
+input entry[0] groups=0 type=float minsize=4 size=8 align=0 exclusion=true space=register base=1200
+input entry[1] groups=0 type=general minsize=1 size=8 align=0 exclusion=true space=register base=8
+input entry[2] groups=1 type=float minsize=4 size=8 align=0 exclusion=true space=register base=1240
+input entry[3] groups=1 type=general minsize=1 size=8 align=0 exclusion=true space=register base=10
+input entry[4] groups=2 type=float minsize=4 size=8 align=0 exclusion=true space=register base=1280
+input entry[5] groups=2 type=general minsize=1 size=8 align=0 exclusion=true space=register base=80
+input entry[6] groups=3 type=float minsize=4 size=8 align=0 exclusion=true space=register base=12c0
+input entry[7] groups=3 type=general minsize=1 size=8 align=0 exclusion=true space=register base=88
+input entry[8] groups=4 type=general minsize=1 size=500 align=8 exclusion=false space=stack base=28
+output numgroup=2
+output entry[0] groups=0 type=float minsize=4 size=8 align=0 exclusion=true space=register base=1200
+output entry[1] groups=1 type=general minsize=1 size=8 align=0 exclusion=true space=register base=0
+unaffected:
+  ram:0:8
+  register:18:8
+  register:28:8
+  register:38:8
+  register:30:8
+  register:20:8
+  register:a0:8
+  register:a8:8
+  register:b0:8
+  register:b8:8
+  register:20a:1
+  register:118:8
+  register:1380:16
+  register:13c0:16
+  register:1400:16
+  register:1440:16
+  register:1480:16
+  register:14c0:16
+  register:1500:16
+  register:1540:16
+  register:1580:16
+  register:15c0:16
+killedbycall:
+  register:0:8
+  register:1200:16
+matrix:
+char: AL
+int: EAX
+longlong: RAX
+float: XMM0_Da
+double: XMM0_Qa
+ptr: EAX
+int-x1: EAX
+int-x2: EAX ECX
+int-x3: EAX ECX EDX
+int-x4: EAX ECX EDX R8D
+int-x5: EAX ECX EDX R8D R9D
+int-x6: EAX ECX EDX R8D R9D stack:0x28:4
+int-x7: EAX ECX EDX R8D R9D stack:0x28:4 stack:0x30:4
+int-x8: EAX ECX EDX R8D R9D stack:0x28:4 stack:0x30:4 stack:0x38:4
+floatint-x2: XMM0_Da ECX
+floatint-x4: XMM0_Da ECX XMM1_Da R8D
+floatint-x6: XMM0_Da ECX XMM1_Da R8D XMM3_Da stack:0x28:4
+floatint-x8: XMM0_Da ECX XMM1_Da R8D XMM3_Da stack:0x28:4 stack:0x30:4 stack:0x38:4
+double-x1: XMM0_Qa
+double-x2: XMM0_Qa XMM0_Qa
+double-x3: XMM0_Qa XMM0_Qa XMM1_Qa
+double-x4: XMM0_Qa XMM0_Qa XMM1_Qa XMM2_Qa
+double-x5: XMM0_Qa XMM0_Qa XMM1_Qa XMM2_Qa XMM3_Qa
+double-x6: XMM0_Qa XMM0_Qa XMM1_Qa XMM2_Qa XMM3_Qa stack:0x28:8
+struct1: AL
+struct2: AX
+struct3: RAX
+struct4: EAX
+struct5: RAX
+struct6: RAX
+struct7: RAX
+struct8: RAX
+struct9: RAX
+struct10: RAX
+struct11: RAX
+struct12: RAX
+struct13: RAX
+struct14: RAX
+struct15: RAX
+struct16: RAX
+struct17: RAX
+struct18: RAX
+struct19: RAX
+struct20: RAX
+int-float-int: EAX XMM0_Da EDX
+float-float-int: XMM0_Da XMM0_Da EDX
+ptr-ptr-ptr-ptr-ptr: EAX ECX EDX R8D R9D
+return:
+char: AL
+int: EAX
+longlong: RAX
+float: XMM0_Da
+double: XMM0_Qa
+ptr: EAX
+struct1: AL
+struct2: AX
+struct3: RAX
+struct4: EAX
+struct5: RAX
+struct6: RAX
+struct7: RAX
+struct8: RAX
+struct9: RAX
+struct10: RAX
+struct11: RAX
+struct12: RAX
+struct13: RAX
+struct14: RAX
+struct15: RAX
+struct16: RAX
+struct17: RAX
+struct18: RAX
+struct19: RAX
+struct20: RAX
