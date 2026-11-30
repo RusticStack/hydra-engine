@@ -421,6 +421,21 @@ pub fn assign_prototype_auto(
     pointer_size: u32,
     auto_params: bool,
 ) -> Vec<Option<ParamStorage>> {
+    assign_prototype_full(input_list, output_list, types, pointer_size, auto_params, false)
+}
+
+/// Like [`assign_prototype_auto`], with the model's `this`-pointer behavior explicit:
+/// `has_this` mirrors prototypes with `hasThisPointer()` (`__thiscall`). With automatic
+/// parameters the hidden return pointer (when needed) and then the `this` pointer are
+/// inserted as extra input parameters ahead of the real ones, in that assignment order.
+pub fn assign_prototype_full(
+    input_list: &ParamList,
+    output_list: &ParamList,
+    types: &[DataTypeSpec],
+    pointer_size: u32,
+    auto_params: bool,
+    has_this: bool,
+) -> Vec<Option<ParamStorage>> {
     let mut input_status = vec![0i32; input_list.numgroup];
     let mut output_status = vec![0i32; output_list.numgroup];
     let mut res = Vec::new();
@@ -433,13 +448,20 @@ pub fn assign_prototype_auto(
     let _ = code;
     res.push(storage);
     // With automatic parameters a hidden return pointer is inserted as the first input
-    // parameter and consumes input slots ahead of the real parameters.
-    let mut extra_slot = false;
+    // parameter and consumes input slots ahead of the real parameters; the `this` pointer
+    // of instance methods follows it.
+    let mut extras = 0usize;
     if auto_params && hidden {
         let ptrdt = DataTypeSpec::ptr(pointer_size);
         let (_, hstorage) = assign_address(input_list, &ptrdt, &mut input_status, pointer_size);
         res.push(hstorage);
-        extra_slot = true;
+        extras += 1;
+    }
+    if auto_params && has_this {
+        let ptrdt = DataTypeSpec::ptr(pointer_size);
+        let (_, tstorage) = assign_address(input_list, &ptrdt, &mut input_status, pointer_size);
+        res.push(tstorage);
+        extras += 1;
     }
     // The rest are input parameters in order. Java's assignMap does not continue after
     // the first FAIL or NO_ASSIGNMENT; remaining positions stay unassigned.
@@ -450,9 +472,9 @@ pub fn assign_prototype_auto(
         }
         res.push(storage);
     }
-    // Fill any unassigned positions with None. With the hidden pointer inserted the result
-    // is one element longer than the type list.
-    let want = types.len() + usize::from(extra_slot);
+    // Fill any unassigned positions with None. With auto parameters inserted the result is
+    // longer than the type list by the number of inserted pointers.
+    let want = types.len() + extras;
     while res.len() < want {
         res.push(None);
     }

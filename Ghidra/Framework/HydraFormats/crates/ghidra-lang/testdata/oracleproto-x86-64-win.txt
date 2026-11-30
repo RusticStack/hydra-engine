@@ -127,6 +127,11 @@ int-struct11-int: EAX RCX EDX
 int-struct12-int: EAX RCX EDX
 float-float-int: XMM0_Da XMM0_Da EDX
 ptr-ptr-ptr-ptr-ptr: EAX ECX EDX R8D R9D
+thiscall:
+tc-auto-int-x2: EAX RCX EDX
+tc-auto-structret9-int: RAX RCX RDX R8D
+tc-int-x2: EAX ECX
+tc-floatint-x4: XMM0_Da ECX XMM1_Da R8D
 return:
 char: AL
 int: EAX

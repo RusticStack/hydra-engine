@@ -139,6 +139,30 @@ fn case_auto(
     matrix_lines.push('\n');
 }
 
+fn case_auto_this(
+    matrix_lines: &mut String,
+    proto: &PrototypeModel,
+    table: &RegisterTable,
+    tag: &str,
+    types: &[DataTypeSpec],
+) {
+    let res = ghidra_lang::assign::assign_prototype_full(
+        &proto.input,
+        &proto.output,
+        types,
+        8,
+        true,
+        proto.has_this,
+    );
+    matrix_lines.push_str(tag);
+    matrix_lines.push(':');
+    for storage in res.iter() {
+        matrix_lines.push(' ');
+        matrix_lines.push_str(&render_storage(storage, table));
+    }
+    matrix_lines.push('\n');
+}
+
 fn retcase(
     matrix_lines: &mut String,
     proto: &PrototypeModel,
@@ -294,6 +318,29 @@ fn oracle_x86_64_win_matches() {
         &table,
         "ptr-ptr-ptr-ptr-ptr",
         &[ptr_t, ptr_t, ptr_t, ptr_t, ptr_t],
+    );
+
+    let thiscall = spec
+        .prototypes
+        .iter()
+        .find(|p| p.name == "__thiscall")
+        .expect("__thiscall prototype");
+    m.push_str("thiscall:\n");
+    case_auto_this(&mut m, thiscall, &table, "tc-auto-int-x2", &[int_t, int_t]);
+    case_auto_this(
+        &mut m,
+        thiscall,
+        &table,
+        "tc-auto-structret9-int",
+        &[DataTypeSpec::structure(9), int_t],
+    );
+    case(&mut m, thiscall, &table, "tc-int-x2", &[int_t, int_t]);
+    case(
+        &mut m,
+        thiscall,
+        &table,
+        "tc-floatint-x4",
+        &[float_t, int_t, float_t, int_t],
     );
 
     m.push_str("return:\n");

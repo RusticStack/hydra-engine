@@ -406,6 +406,9 @@ pub struct ParamList {
 pub struct PrototypeModel {
     /// Model name (`__fastcall`, ...).
     pub name: String,
+    /// Implied `this` parameter (`hasthis` attribute or the `__thiscall` name convention,
+    /// matching Java's `PrototypeModel` restore/copy logic).
+    pub has_this: bool,
     /// Extra bytes popped on return.
     pub extrapop: i32,
     /// Bytes the stack pointer is shifted on call.
@@ -1075,8 +1078,13 @@ impl PrototypeModel {
                 _ => {}
             }
         }
+        // Java derives the implied-this flag from the `hasthis` attribute when present,
+        // and the copy constructor additionally forces it for the `__thiscall` name.
+        let has_this = matches!(el.attr("hasthis"), Some(a) if decode_bool(a).unwrap_or(false))
+            || name == "__thiscall";
         Ok(PrototypeModel {
             name,
+            has_this,
             extrapop,
             stackshift,
             input: input.unwrap_or(ParamList {

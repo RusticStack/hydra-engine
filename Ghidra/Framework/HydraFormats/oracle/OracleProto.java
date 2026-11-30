@@ -212,6 +212,20 @@ public class OracleProto {
 					new DataType[] { floatT, floatT, intT });
 				assignCase(p, proto, "ptr-ptr-ptr-ptr-ptr",
 					new DataType[] { ptrT, ptrT, ptrT, ptrT, ptrT });
+				// __thiscall: the `this` auto parameter. Key cases only.
+				PrototypeModel thiscall = cspec.getCallingConvention("__thiscall");
+				System.out.println("thiscall:");
+				if (thiscall != null) {
+					assignCaseAuto(p, thiscall, "tc-auto-int-x2", new DataType[] { intT, intT }, true);
+					assignCaseAuto(p, thiscall, "tc-auto-structret9-int",
+						new DataType[] { new StructureDataType("tcsr9", 9, dtm), intT }, true);
+					assignCaseAuto(p, thiscall, "tc-int-x2", new DataType[] { intT, intT }, false);
+					assignCase(p, thiscall, "tc-floatint-x4",
+						new DataType[] { floatT, intT, floatT, intT });
+				}
+				else {
+					System.out.println("no thiscall model");
+				}
 				// Return-value assignment: single types as output.
 				System.out.println("return:");
 				for (int i = 0; i < singles.length; i++) {
