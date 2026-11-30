@@ -120,6 +120,9 @@ pub struct DataType {
     pub elements: Option<i32>,
     /// Pointer: stored length (`<= 0` means the language's pointer size).
     pub pointer_length: Option<i32>,
+    /// Composite: stored computed alignment (column 5 of the composite record; the value
+    /// `CompositeDB.getAlignment` retains).
+    pub composite_alignment: Option<i32>,
 }
 
 /// A defined component of a structure or union.
@@ -203,6 +206,7 @@ struct Raw {
     elements: Option<i32>,
     stored_length: i32,
     pointer_length: Option<i32>,
+    composite_alignment: Option<i32>,
 }
 
 pub(crate) fn read<S: BufferStore>(db: &Database<S>, org: DataOrganization) -> Result<DataTypes> {
@@ -244,6 +248,7 @@ pub(crate) fn read<S: BufferStore>(db: &Database<S>, org: DataOrganization) -> R
         elements: None,
         stored_length: 0,
         pointer_length: None,
+        composite_alignment: None,
     };
     if let Ok(t) = db.table("Built-in datatypes") {
         let c = Cols::new(t.schema());
@@ -274,6 +279,7 @@ pub(crate) fn read<S: BufferStore>(db: &Database<S>, org: DataOrganization) -> R
                     comment: c.string(&rec, "Comment")?,
                     category: c.long(&rec, "Category ID")?.unwrap_or(0),
                     stored_length: c.int(&rec, "Length")?.unwrap_or(0),
+                    composite_alignment: c.int(&rec, "Alignment")?,
                     ..blank(if union {
                         DataTypeKind::Union
                     } else {
@@ -466,6 +472,7 @@ pub(crate) fn read<S: BufferStore>(db: &Database<S>, org: DataOrganization) -> R
             base: None,
             elements: None,
             pointer_length: None,
+            composite_alignment: None,
         },
     );
     for (&id, r) in &raw {
@@ -491,6 +498,7 @@ pub(crate) fn read<S: BufferStore>(db: &Database<S>, org: DataOrganization) -> R
                 base: r.base,
                 elements: r.elements,
                 pointer_length: r.pointer_length,
+                composite_alignment: r.composite_alignment,
             },
         );
     }

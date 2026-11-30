@@ -449,6 +449,50 @@ pub struct DataOrganization {
     pub short_size: u32,
     /// Size of `wchar_t` in bytes.
     pub wchar_size: u32,
+    /// `<size_alignment_map>`: size in bytes -> alignment, floor-entry semantics
+    /// (`DataOrganizationImpl.getSizeAlignment`). Empty means size-based power-of-two defaults.
+    pub size_alignment_map: Vec<(u32, u32)>,
+    /// `absolute_max_alignment` (0 means unlimited).
+    pub absolute_max_alignment: u32,
+    /// `machine_alignment` — the maximum useful alignment.
+    pub machine_alignment: u32,
+    /// `default_alignment` for sizes without a floor entry.
+    pub default_alignment: u32,
+    /// `default_pointer_alignment` for pointers without a size map entry.
+    pub default_pointer_alignment: u32,
+}
+
+impl DataOrganization {
+    /// `DataOrganizationImpl.getSizeAlignment`: the floor entry of the size-alignment map for
+    /// `size`, or `default_alignment` when the map is empty, clamped by the absolute maximum.
+    pub fn size_alignment(&self, size: u32) -> u32 {
+        let mut alignment = self.default_alignment;
+        let mut best_key = 0u32;
+        for &(k, v) in &self.size_alignment_map {
+            if k <= size && k >= best_key {
+                best_key = k;
+                alignment = v;
+            }
+        }
+        if self.size_alignment_map.is_empty() {
+            // DataOrganizationImpl defaults the map to power-of-two entries 1,2,4,8,16...
+            let mut a = 1u32;
+            let mut s = size;
+            while s > 1 {
+                a <<= 1;
+                s >>= 1;
+            }
+            alignment = a.max(1);
+            if !size.is_power_of_two() && size > 0 {
+                // floor to the largest power-of-two entry not exceeding size
+                alignment = 1u32 << (31 - size.leading_zeros());
+            }
+        }
+        if self.absolute_max_alignment != 0 {
+            alignment = alignment.min(self.absolute_max_alignment);
+        }
+        alignment.max(1)
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -1128,7 +1172,21 @@ impl CompilerSpec {
                                 "long_double_size" => data_org.long_double_size = v,
                                 "short_size" => data_org.short_size = v,
                                 "wchar_size" => data_org.wchar_size = v,
+                                "absolute_max_alignment" => data_org.absolute_max_alignment = v,
+                                "machine_alignment" => data_org.machine_alignment = v,
+                                "default_alignment" => data_org.default_alignment = v,
+                                "default_pointer_alignment" => data_org.default_pointer_alignment = v,
                                 _ => {}
+                            }
+                        } else if sub.name.as_str() == "size_alignment_map" {
+                            for entry in &sub.children {
+                                if entry.name.as_str() == "entry" {
+                                    if let (Some(sz), Some(al)) = (entry.attr("size"), entry.attr("alignment")) {
+                                        data_org
+                                            .size_alignment_map
+                                            .push((decode_int(sz)? as u32, decode_int(al)? as u32));
+                                    }
+                                }
                             }
                         }
                     }
