@@ -259,25 +259,25 @@ public class LabelFieldFactory extends FieldFactory {
 			return null;
 		}
 
-		StringBuilder externalLocationDetails = new StringBuilder();
-		Address addr = extLoc.getAddress();
-		if (addr != null) {
-			externalLocationDetails.append(addr.toString());
-		}
+		StringBuilder buf = new StringBuilder();
+		buf.append(symbol.getName(true));
 		String origImportedName = extLoc.getOriginalImportedName();
 		if (origImportedName != null) {
-			if (!externalLocationDetails.isEmpty()) {
-				externalLocationDetails.append(": ");
-			}
-			externalLocationDetails.append(origImportedName);
+			buf.append(" (");
+			buf.append(origImportedName);
+			buf.append(")");
 		}
-
-		if (externalLocationDetails.isEmpty()) {
-			return null;
+		buf.append(" [");
+		buf.append(extLoc.getLibraryName());
+		Address addr = extLoc.getAddress();
+		if (addr != null) {
+			buf.append("@");
+			buf.append(addr.toString());
 		}
+		buf.append("]");
 
 		FontMetrics fm = getMetrics(OptionsGui.LABELS_NON_PRIMARY.getStyle());
-		String text = externalLocationDetails.toString();
+		String text = buf.toString();
 		Color color = OptionsGui.LABELS_NON_PRIMARY.getColor();
 		AttributedString as = new AttributedString(EMPTY_ICON, text, color, fm, false, null);
 		return new TextFieldElement(as, 0, 0);
@@ -355,6 +355,17 @@ public class LabelFieldFactory extends FieldFactory {
 
 		Symbols symbols = loader.getSymbols();
 		Symbol s = symbols.get(symbolRow);
+
+		if (symbols.isOffcut(s)) {
+			// Do not use the offcut symbol when creating locations, as this will cause navigation
+			// to go to the offcut address.  We render the offcut symbol at the code unit's base
+			// address. We want the navigation to go to the rendered offcut symbol.			
+			Program program = s.getProgram();
+			Address baseAddr = cu.getMinAddress();
+			Namespace namespace = s.getParentNamespace();
+			return new LabelFieldLocation(program, baseAddr, null, name, namespace, symbolRow, col);
+		}
+
 		return new LabelFieldLocation(s, symbolRow, col);
 	}
 

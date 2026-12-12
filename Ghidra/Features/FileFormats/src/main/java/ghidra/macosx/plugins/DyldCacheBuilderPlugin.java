@@ -23,7 +23,7 @@ import ghidra.app.context.ProgramLocationActionContext;
 import ghidra.app.plugin.PluginCategoryNames;
 import ghidra.app.util.dialog.AskAddrDialog;
 import ghidra.app.util.opinion.DyldCacheExtractLoader;
-import ghidra.file.formats.ios.dyldcache.DyldCacheFileSystem;
+import ghidra.file.formats.apple.dyldcache.DyldCacheFileSystem;
 import ghidra.formats.gfilesystem.FileSystemRef;
 import ghidra.framework.plugintool.*;
 import ghidra.framework.plugintool.util.PluginStatus;
@@ -68,8 +68,8 @@ public class DyldCacheBuilderPlugin extends Plugin {
 		new ActionBuilder(addActionName, getName())
 				.withContext(ProgramLocationActionContext.class)
 				.enabledWhen(context -> context.getProgram()
-						.getExecutableFormat()
-						.equals(DyldCacheExtractLoader.DYLD_CACHE_EXTRACT_NAME))
+						.getOptions(Program.PROGRAM_INFO)
+						.getBoolean(DyldCacheExtractLoader.DYLD_CACHE_EXTRACT_PROPERTY, false))
 				.onAction(context -> TaskLauncher.launchModal(addActionName,
 					monitor -> addMissingDyldCacheComponent(context.getLocation(), monitor)))
 				.popupMenuPath("References", addActionName)
