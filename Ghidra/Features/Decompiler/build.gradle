@@ -302,28 +302,6 @@ Task createLexTask(String filename, String binaryName) {
 	}
 }
 
-rootProject.createInstallationZip {
-	dependsOn buildDecompilerDocumentationPdfs
-	
-	
-	def decompilerPdfZipPath = rootProject.ext.ZIP_DIR_PREFIX + "/docs/languages/"
-
-	// Add decompiler pdf files to zip. If the pdf files do not exist during execution time 
-	// (if there was an error or wrong platform), the zip task will move on.
-	buildDecompilerDocumentationPdfs.outputs.each { output ->
-		output.files.each { file ->
-			if (file.name.endsWith("pdf")) {
-				logger.debug("$project.name: Adding Decompiler documentation (if it exists) $file.name to $decompilerPdfZipPath")
-				rootProject.createInstallationZip.from (file) {
-					into {
-						decompilerPdfZipPath
-					}
-				}
-			}
-		}
-	}
-}
-
 
 /*****************************************************************************************
  * Hydra: hydra_decomp_host, the decompile host library (rust/crates/hydra-decomp-host, a cdylib
