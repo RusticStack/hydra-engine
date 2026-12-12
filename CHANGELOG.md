@@ -7,6 +7,22 @@ A version is the Ghidra version a release is built on, then `-hydra.` and a coun
 example `12.3-hydra.1`); its tag is `v` and the version. Releases are on
 [GitHub](https://github.com/RusticStack/hydra-engine/releases).
 
+## 12.3-hydra.7
+
+Released 2026-12-12. Based on upstream Ghidra `master` (12.3 DEV) at
+commit `89a3e1f6f0` — 549 upstream commits synced since the hydra.3-.6 upstream base
+(`1b9e58a915cf867e106495eaa2a4b18eb4971c9d`). This release is the upstream sync: no hydra feature
+is added or removed. Merge conflicts were three files, resolved as unions: `launch.properties`
+(upstream's Base64 intrinsics CVE-2026-114938 mitigation kept alongside hydra's small-initial-heap),
+the Decompiler `certification.manifest` (union of hydra's mimalloc entries and upstream's additions),
+and the Decompiler `build.gradle` (hydra's decomp-host cargo build kept; upstream's side was empty).
+
+Notable upstream content absorbed includes the Java4Shell mitigation and the decompiler's
+LinkedByteBuffer synchronization rewrite. Every hydra feature of 12.3-hydra.6 is present unchanged:
+HeadlessSession (protocol 3, semantic trace), the native crates (hydra-native, hydra-trace,
+hydra-snapshot, hydra-decomp-host), the analyzer and database performance patches, the small-heap
+launcher default and the Rust language extension.
+
 ## Unreleased
 
 ## 12.3-hydra.6
