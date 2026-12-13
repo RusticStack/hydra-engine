@@ -68,8 +68,9 @@ final class HeldFiles {
 	 * (a partly applied script must not be told to run again) nor the edit commands (they change
 	 * only the program in memory).
 	 */
-	static final Set<String> COMMANDS = Set.of("open_project", "project", "list", "open_program",
-		"switch", "save", "fork_project", "import", "refresh", "reopen", "prepare_upgrade");
+	static final Set<String> COMMANDS = Set.of("open_project", "create_project", "project", "list",
+		"open_program", "switch", "save", "fork_project", "import", "refresh", "reopen",
+		"prepare_upgrade");
 
 	/** The codes of a failure that a hold can have caused (3.3: never a client mistake). */
 	private static final Set<String> CODES = Set.of(SessionException.FAILED,

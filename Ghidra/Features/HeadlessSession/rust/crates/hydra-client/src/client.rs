@@ -388,6 +388,30 @@ impl Session {
             .to_owned())
     }
 
+    /// `create_project`: creates the empty, non-shared project `<directory>/<name>.gpr`
+    /// (making the directory when needed) without opening it; the reply carries `created`,
+    /// `path`, `directory`, `name` and `directoryCreated`. An engine without the
+    /// `createProject` capability answers `unknown_command`.
+    ///
+    /// # Errors
+    /// As [`Session::call`]; the engine may answer `conflict` (the project exists),
+    /// `failed` (the directory cannot be made) or `bad_request` here.
+    pub fn create_project(
+        &self,
+        directory: &str,
+        name: &str,
+        deadline: Option<f64>,
+    ) -> Result<Value> {
+        self.call(
+            "create_project",
+            fields([
+                ("directory", Value::String(directory.to_owned())),
+                ("name", Value::String(name.to_owned())),
+            ]),
+            deadline,
+        )
+    }
+
     /// `close_project`: leaves the project, closing this client's programs there.
     ///
     /// # Errors

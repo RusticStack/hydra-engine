@@ -418,7 +418,7 @@ protocol (5.1); (2) `laneOf(cmd, req, v3)` moves `save`, `fork_project`, `refres
 **Capabilities** (object, name to integer version; a new minor feature raises the number and needs no
 new protocol): `errorNext`, `expectAll`, `idempotency`, `laneHint`, `maintLane`, `queueInfo`,
 `cancelWait`, `forkReport`, `format`, `backup`, `upgradeGate`, `scriptIsolation`, `scriptSha256`,
-`attemptedChanges`, `health`, `identity`, and (revision 6, 3.13) `seal`, `forkAtomic`, `admission`, `waitsAttribution`. A client uses a feature only if its capability is present.
+`attemptedChanges`, `health`, `identity`, and (revision 6, 3.13) `seal`, `forkAtomic`, `admission`, `waitsAttribution`, (8.20) `trace` and (8.22) `createProject`. A client uses a feature only if its capability is present.
 An engine without `capabilities` (hydra.2/3) is "degraded": 7.5.
 
 **Who registers what.** Only E1 owns `hello`/`Session.info`, but every package adds its own
@@ -586,6 +586,40 @@ a snapshot published by a watchdog thread. It never takes the scheduler lock or 
 - `starving`: `queued > 0` and `oldestWaitMs > starveMs` (30 000 by default).
 - `stack`: at most eight frames of the abandoned thread, so an operator can see what it is doing.
 - Never claims a long request is a wedge: lane figures are informational.
+
+#### `create_project` (new, any protocol, capability `createProject`, 8.22)
+
+Creates a new, empty, non-shared project `<directory>/<name>.gpr` (and its `.rep`), making
+`directory` and its missing parents first. The project is closed again before the answer: nothing is
+opened or joined and no lock is kept, so the client follows with `open_project`. Quick lane.
+
+```json
+{"id":4,"cmd":"create_project","directory":"C:/re/jobs/1/project","name":"analysis"}
+```
+
+```json
+{"id":4,"ok":true,"result":{"created":true,"path":"C:\\re\\jobs\\1\\project\\analysis.gpr",
+  "directory":"C:\\re\\jobs\\1\\project","name":"analysis","directoryCreated":true}}
+```
+
+- `directory` (required, non-empty string): made absolute against the daemon's working directory and
+  normalized; `path` and `directory` in the answer are those absolute paths.
+- `name` (required, non-empty string): a Ghidra project name (`NamingUtilities.checkProjectName`:
+  letters, digits and `. - = @ space _ ( ) [ ] ~`, not blank, `.` or `..`), with no leading or trailing
+  space and no `.gpr`/`.rep` suffix.
+- Errors: a missing or mistyped field or a bad name is `bad_request` (v3: `details.field` is
+  `directory` or `name`); an existing `<name>.gpr` **or** `<name>.rep` in the directory is `conflict`
+  (`project already exists: <path>`, `details:{gpr, name, suggest:"open_project"}`) and nothing is
+  touched; a directory that cannot be made (for example a path below a file) is `failed`
+  (`cannot create <directory>`); a failure of Ghidra's create path is `failed` (`conflict` for a
+  lock), and removes the `.gpr` and `.rep` it began and the directory when this request made it and
+  it is empty again. A held file or folder is `busy` with `details.reason:"file_held"` as for the other
+  file commands (8.15).
+- Within one daemon `create_project` requests are serialized, so two requests for the same project
+  give one `created` and one `conflict`. Two processes creating the same project at the same moment
+  are not coordinated beyond Ghidra's own project lock.
+- An engine without the command (12.3-hydra.7 and earlier) answers `unknown_command`; a client falls back on its own (Hydralysis
+  runs `RusticSetup.java` then) and uses the command when `capabilities.createProject` is present.
 
 #### `open_project`, `project`, `info`: `format` (v3)
 
@@ -864,7 +898,7 @@ is not touched:
 
 | Lane | Commands | Slots (config) |
 |---|---|---|
-| `quick` | `list`, `functions`, `decompile`, `rename`, `comment`, `open_program`, `switch`, `open_project`; **`script` only with `lane:"quick"` and a bounded `timeout`**; `health`, `ping`, `status`, `cancel` need none | `maxQuick` (CPU count) |
+| `quick` | `list`, `functions`, `decompile`, `rename`, `comment`, `open_program`, `switch`, `open_project`, `create_project` (8.22); **`script` only with `lane:"quick"` and a bounded `timeout`**; `health`, `ping`, `status`, `cancel` need none | `maxQuick` (CPU count) |
 | `long` | `analyze`, `import`, `script` (default) | `maxLong` (revision 6, D40: `max(8, CPUs)`; rev5 CPUs/4, at least 2) |
 | `maint` (new) | `fork_project`, `refresh`, `reopen`, `promote_overlay`, `save`, **for a v3 connection**; a v2 connection keeps them in `long` | `maintSlots` (revision 6: 4; rev5 2) |
 
@@ -4522,6 +4556,21 @@ or at least two pointer-sized values that all point into the program's memory; s
 `error` says why). A code piece that failed has `decompiled:false` and an `error`. If no piece decompiles, the original failure is
 returned unchanged. `fragments` and `partial` are present only on this path; a decompile that succeeds as a whole is unchanged, and the
 result is not stored in the decompile cache.
+
+### 8.22 Revision 8.18: `create_project` (capability `createProject`, Hydralysis Java removal wave 1)
+
+Additive; `minClient` and the protocol numbers are unchanged. A new command (3.4) that creates an
+empty non-shared project without opening it, so a client no longer needs a GhidraScript
+(Hydralysis' `RusticSetup.java`, run through `script` with `program:null`) to make the project an
+import goes into. The capability `createProject` (version 1) is declared after `trace` in
+`Advertised.CAPABILITIES` and enabled by `ProjectCommands`; `examples/contract_tests.py`
+(`gs_capability_order`) lists it in that order. The command is in the quick lane on both protocols
+(`Scheduler.decide`, the `-selfTest` lane lists) and in `HeldFiles.COMMANDS`. A protocol 2 client sees
+no capability and can use the command all the same (a new command cannot change an old transcript).
+
+Tests: `src/test/java/.../CreateProjectTest.java` (field and name validation, the `.gpr`/`.rep`
+conflict, the directory that cannot be made, the clean-up of a failed creation, the answer, the
+advertisement and the lane).
 
 ### W0
 

@@ -1819,7 +1819,7 @@ public class HeadlessSession implements GhidraLaunchable {
 		private static final List<String> MAINT = List.of("save", "fork_project", "refresh",
 			"reopen", "promote_overlay");
 		private static final List<String> QUICK = List.of("list", "functions", "decompile",
-			"rename", "comment", "open_program", "switch", "open_project");
+			"rename", "comment", "open_program", "switch", "open_project", "create_project");
 		private static final List<String> NONE = List.of("ping", "hello", "status", "cancel",
 			"shutdown", "projects", "programs", "info", "close_project", "close_program", "edit",
 			"journal", "discard_edits", "project", "overlays", "apply_overlay", "drop_overlay",

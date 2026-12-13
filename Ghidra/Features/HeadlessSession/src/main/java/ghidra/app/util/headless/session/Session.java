@@ -556,6 +556,7 @@ final class Session {
 			}
 			return switch (cmd) {
 				case "open_project" -> projectCmds.openProject(c, req);
+				case "create_project" -> projectCmds.createProject(c, req);
 				case "overlays" -> overlayCmds.listOverlays(c);
 				case "promote_overlay" -> overlayCmds.promoteOverlay(c, req, m);
 				case "apply_overlay", "drop_overlay" -> throw new SessionException(

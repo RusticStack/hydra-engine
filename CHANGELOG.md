@@ -9,6 +9,14 @@ example `12.3-hydra.1`); its tag is `v` and the version. Releases are on
 
 ## Unreleased
 
+New command `create_project` (`directory`, `name`): creates an empty, non-shared project
+`<directory>/<name>.gpr`, making the directory when needed, without opening it, and answers
+`{created, path, directory, name, directoryCreated}`. An existing `.gpr` or `.rep` of that name is
+`conflict`, a directory that cannot be made `failed`, a bad name `bad_request`. Advertised as the
+capability `createProject` (version 1), quick lane, any protocol (PROTOCOL-3.md 3.4 and 8.22).
+Hydralysis already sends it and falls back to its `RusticSetup.java` script only on
+`unknown_command`.
+
 `env_to_carry` now carries the launcher's `HYDRA_*` variables onto the command line of the
 environment-free daemon routes (WMI `Win32_Process.Create`, one-shot scheduled task), next to the
 JVM option variables it already carried; the spawn helpers' own channels

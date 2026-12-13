@@ -111,7 +111,7 @@ final class Scheduler {
 			case "save", "fork_project", "refresh", "reopen", "promote_overlay":
 				return new Decision(v3 ? Lane.MAINT : Lane.LONG, null);
 			case "list", "functions", "decompile", "rename", "comment", "open_program", "switch",
-					"open_project":
+					"open_project", "create_project":
 				return new Decision(Lane.QUICK, null);
 			case "trace_open", "trace_append", "trace_mark", "trace_query", "trace_explain",
 					"trace_diff", "trace_check", "trace_export", "trace_close", "trace_list",
