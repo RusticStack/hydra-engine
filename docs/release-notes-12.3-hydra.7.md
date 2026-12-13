@@ -1,6 +1,6 @@
 # Hydra Engine 12.3-hydra.7: release notes
 
-Released 2026-12-12. Based on upstream Ghidra `master` (12.3 DEV) at commit `89a3e1f6f0` — 549
+Released 2026-12-13. Based on upstream Ghidra `master` (12.3 DEV) at commit `89a3e1f6f0cf3749f0e894f9dd4cce771955dde7` — 549
 upstream commits synced since the upstream base shared by hydra.3 through hydra.6
 (`1b9e58a915cf867e106495eaa2a4b18eb4971c9d`). This release is the upstream sync and nothing else:
 no hydra feature added, none removed. It is also the first release of the restarted line: the Rust

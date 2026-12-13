@@ -9,8 +9,8 @@ example `12.3-hydra.1`); its tag is `v` and the version. Releases are on
 
 ## 12.3-hydra.7
 
-Released 2026-12-12. Based on upstream Ghidra `master` (12.3 DEV) at
-commit `89a3e1f6f0` — 549 upstream commits synced since the hydra.3-.6 upstream base
+Released 2026-12-13. Based on upstream Ghidra `master` (12.3 DEV) at
+commit `89a3e1f6f0cf3749f0e894f9dd4cce771955dde7` — 549 upstream commits synced since the hydra.3-.6 upstream base
 (`1b9e58a915cf867e106495eaa2a4b18eb4971c9d`). This release is the upstream sync: no hydra feature
 is added or removed. Merge conflicts were three files, resolved as unions: `launch.properties`
 (upstream's Base64 intrinsics CVE-2026-114938 mitigation kept alongside hydra's small-initial-heap),
