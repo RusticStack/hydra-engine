@@ -7,6 +7,20 @@ A version is the Ghidra version a release is built on, then `-hydra.` and a coun
 example `12.3-hydra.1`); its tag is `v` and the version. Releases are on
 [GitHub](https://github.com/RusticStack/hydra-engine/releases).
 
+## Unreleased
+
+`env_to_carry` now carries the launcher's `HYDRA_*` variables onto the command line of the
+environment-free daemon routes (WMI `Win32_Process.Create`, one-shot scheduled task), next to the
+JVM option variables it already carried; the spawn helpers' own channels
+(`HYDRA_WMI_CMD`/`HYDRA_WMI_CWD`/`HYDRA_TASK_ARGS`/`HYDRA_TASK_CWD`) are excluded. This makes
+`HYDRA_CPU_PROFILE` and the `HYDRA_TEST_*` hooks reach a daemon started by a caller inside a job
+object — every user process on current Windows 11 builds sits in one that refuses
+`CREATE_BREAKAWAY_FROM_JOB`, so the breakaway route fails and these daemons previously ran on the
+registry environment. Verified on the 24-CPU machine: `cpu_profile_override`,
+`cpu_profile_identical` (daemon_tests) and `cap_default`, `spill` (client_compat) all pass with the
+change where all four failed before it; direct-route launches are unchanged (they carry the whole
+environment anyway).
+
 ## 12.3-hydra.7
 
 Released 2026-12-13. Based on upstream Ghidra `master` (12.3 DEV) at

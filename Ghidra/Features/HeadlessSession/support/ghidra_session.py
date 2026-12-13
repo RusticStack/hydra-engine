@@ -1942,15 +1942,28 @@ def cmd_line(argv: list[str], set_env: dict | None, log_path) -> str:
             f'>> {_cmd_quote(str(log_path))} 2>&1"')
 
 
+#: The spawn helpers' own channels, set on the helper's environment only; never caller
+#: configuration and never carried to the daemon (``env_to_carry``).
+_SPAWN_HELPER_VARS = frozenset(("HYDRA_WMI_CMD", "HYDRA_WMI_CWD", "HYDRA_TASK_ARGS",
+                                "HYDRA_TASK_CWD"))
+
+
 def env_to_carry(launch_env: dict, props_envvars: dict | None) -> dict:
     """The variables worth putting on the command line of an environment-free route (measured:
     the WMI and task environment is the user's registry environment, none of the caller's):
-    launch.properties ``ENVVARS`` and the JVM option variables (``JAVA_TOOL_OPTIONS``,
-    ``JDK_JAVA_OPTIONS``, ``_JAVA_OPTIONS``). TEMP and TMP travel as ``-Djava.io.tmpdir``."""
+    launch.properties ``ENVVARS``, the JVM option variables (``JAVA_TOOL_OPTIONS``,
+    ``JDK_JAVA_OPTIONS``, ``_JAVA_OPTIONS``) and the launcher's own ``HYDRA_*`` variables
+    (``HYDRA_CPU_PROFILE`` and the ``HYDRA_TEST_*`` hooks, which the daemon and its native
+    library read from the real environment; a caller in a job used to lose them on the WMI and
+    task routes). The spawn helpers' own channels never cross. TEMP and TMP travel as
+    ``-Djava.io.tmpdir``."""
     out = dict(props_envvars or {})
     for k in ("JAVA_TOOL_OPTIONS", "JDK_JAVA_OPTIONS", "_JAVA_OPTIONS"):
         if launch_env.get(k):
             out[k] = launch_env[k]
+    for k, v in launch_env.items():
+        if k.startswith("HYDRA_") and k not in _SPAWN_HELPER_VARS:
+            out[k] = v
     return out
 
 
