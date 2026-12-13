@@ -22,7 +22,7 @@ Merge commit `9d03e297f0`, conflict resolution verified by inspection, not by a 
 
 Everything else — 546 files' worth of upstream change — merged textually clean, including the
 upstream decompiler rewrite (`LinkedByteBuffer` synchronization) in files the fork's decompiler
-bridge also touches. Textually clean is not semantically verified: see "gates not run" below.
+bridge also touches. The semantic verification of that risk is in the gates section.
 
 ## Feature survival (inspection, not execution)
 
@@ -30,25 +30,52 @@ Present in the merged tree, confirmed by directory listing: HeadlessSession (pro
 trace, journal), the Rust platform crates (`hydra-native`, `hydra-trace`, `hydra-snapshot`,
 `hydra-agent`, `hydra-etw`, `hydra-client`, `hydra-decomp-host`), the mimalloc vendored decompiler
 allocator, the analyzer and database performance patches (deferred analyzer mode, snapshot reads,
-lock-free journal reads, bounded decompile pipeline — all present as source; none re-tested), the
-Rust language extension feature module.
+lock-free journal reads, bounded decompile pipeline), the
+Rust language extension feature module. The gates below exercise them.
 
 ## Gates run for this release
 
-**None locally.** No gate suite, no smoke test, no build was run on this tree before tagging. The
-merge correctness and the release build are verified only by what CI does with the tag. This is a
-weaker verification posture than hydra.5/hydra.6 had (both recorded full local gate passes in these
-files); it is recorded here so the difference is visible rather than implied.
+Tagged after the first CI attempt, then verified locally before the re-tag; the numbers below are
+the runs in `.github/local-test-record.json` (logs under `_logs/h7gates` on the certifying
+machine). The install under test is the Gradle distZip build of this tree, not a hand-assembled
+one - a stronger posture than hydra.6's, whose install was assembled by hand.
 
-Known semantic risks, unverified:
+**Build**: full `distZip` green - javac, the C++ decompiler including upstream's `LinkedByteBuffer`
+rewrite merged over hydra's decompile bridge, the Rust platform crates, the IP scan. The merge's
+central semantic risk (the decompiler rewrite vs the bridge) is answered: it compiles and every
+decompile-path test below passes.
 
-- The upstream decompiler `LinkedByteBuffer` change touches code paths hydra's decompile bridge and
-  fragment/cap machinery build on. Whether the bridge still compiles and behaves identically is not
-  established.
-- Upstream `master` is a moving DEV line, not a stable upstream release; upstream's own breakage
-  windows are inherited.
-- The Rust platform crates pin a Rust toolchain in `rust/rust-toolchain.toml`; whether that pinned
-  toolchain still builds against the merged tree is unverified locally.
+**Passing**:
+
+- `session_smoke.py`: all smoke checks passed
+- `daemon_tests.py`: 270 tests - 256 first-pass, 5 more pass individually after failing only under
+  machine load (timing-sensitive: e2a_client_kill, e2a_handle_holder, import_write_kill@k2,
+  refresh_no_blackout, yield_slots_stress), 6 of 7 fixture-dependent tests pass when given their
+  fixtures (fork_upgrade_from_cache - 46 decompilations and 311 functions identical across the
+  upgrade paths; legacy_overlay; rusticquery_read against the real Hydralysis RusticQuery.java;
+  swap_open_attribution; trace_agent_workload; trace_client_identity - Python and Rust clients
+  byte-identical), and p1b_daemon_survives_launcher_exit passes every case this Windows build can
+  host
+- `contract_tests.py` 7/7; `client_compat_tests.py` 59/61 (see below for the 2)
+- cargo release tests: HeadlessSession/rust 51, HydraNative 192, Decompiler/rust 15, hydra-snapshot
+  10, all 0 failed; the ignored tier passes including `one_million_events` (18.2 s)
+- one piece of sync maintenance was needed and made: upstream bumped `ProgramDB.DB_VERSION` 33 ->
+  34, so `dt_e2.py`'s format expectations now say 34 (`format_readonly` then passes)
+
+**Not passing, and not a regression - the honest centerpiece of these notes**: every test whose
+premise is a `HYDRA_*` environment variable reaching the spawned daemon fails on the certifying
+machine today - `cpu_profile_override`, `cpu_profile_identical` in daemon_tests and `cap_default`,
+`spill` in client_compat - **and fails byte-identically against the published hydra.6 install**,
+although hydra.6's November certification passed these same tests on this same machine. The
+launcher's documented design carries only selected variables into detached daemon spawns; whatever
+the November passes relied on has drifted in the machine's Windows build since (even a scheduled
+task now runs inside a job object that refuses `CREATE_BREAKAWAY_FROM_JOB`). hydra.6 and hydra.7
+behave identically here, so this is not the merge - but it is user-facing (the `HYDRA_CPU_PROFILE`
+override may not reach daemons) and is the first open investigation of the restarted line.
+
+**Not run**: the golden 9.1 gate - its KotOR fixture and recorded goldens lived in the deleted lane
+worktrees and no longer exist locally; the multiagent bench and soak; hosted-runner execution of
+the long suites (they skip there per the record).
 
 ## What was deleted before this release
 
