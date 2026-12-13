@@ -26,7 +26,7 @@ tests that need an older-format project use ``--legacy-project`` or, by default,
 
 Tests:
 
-* ``format_readonly``: the ``format`` block on the 12.1.4 fixture (stored 32 against 33, the data
+* ``format_readonly``: the ``format`` block on the 12.1.4 fixture (stored 32 against 34, the data
   type manager's stored version, upgrade required, one way) and on a current-format project (not
   required); a protocol 2 reply has no ``format``; the project tree is byte-identical afterwards.
 * ``folder_singletons``: one ``backup.json`` / ``SEALED.json`` per folder, never replaced.
@@ -272,8 +272,8 @@ def t_format_readonly(c):
         info = s.call("open_project", path=str(gpr))
         f = info["format"]
         pdb = f["programDb"]
-        check(pdb["min"] == 32 and pdb["max"] == 32 and pdb["current"] == 33,
-              f"programDb {pdb}: the fixture is a 12.1.4 project (32), this engine 33")
+        check(pdb["min"] == 32 and pdb["max"] == 32 and pdb["current"] == 34,
+              f"programDb {pdb}: the fixture is a 12.1.4 project (32), this engine 34")
         check(f["upgradeRequired"] is True and f["oneWay"] is True,
               f"an older project must say upgradeRequired and oneWay: {f}")
         check(f["newerThanEngine"] is False and f["programsScanned"] == 1 and
@@ -300,7 +300,7 @@ def t_format_readonly(c):
         with v3(c, d, "fmt") as s:
             f2 = s.call("open_project", path=str(cur))["format"]
         d.stop()
-        check(f2["upgradeRequired"] is False and f2["programDb"]["min"] == 33 and
+        check(f2["upgradeRequired"] is False and f2["programDb"]["min"] == 34 and
               f2["dataTypeDb"]["min"] == 3, f"a current-format project: {f2}")
         note += "; current-format project: upgradeRequired false"
     return note
