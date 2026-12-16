@@ -9,6 +9,18 @@ example `12.3-hydra.1`); its tag is `v` and the version. Releases are on
 
 ## Unreleased
 
+## 12.3-hydra.8
+
+Released 2026-12-16. Based on upstream Ghidra `master` (12.3 DEV) at
+commit `89a3e1f6f0cf3749f0e894f9dd4cce771955dde7`, the same as 12.3-hydra.7: this release has no upstream sync.
+
+For integrators: two new commands, `query` and `create_project`, replace scripts that a client had to ship as Java; a small host
+admits more simultaneous requests by default; `HYDRA_*` variables reach a daemon started from inside a job object.
+
+Compatibility: protocol 3 (2 still served), `minClient` 1.0.0, `CLIENT_VERSION` 1.1.0 and the project formats are those of
+12.3-hydra.7, so a project saved by either opens in the other. Built and tested on Windows x64 only. Both commands are
+additions: ask for the capabilities `query` and `createProject`, an older engine answers `unknown_command`.
+
 New command `create_project` (`directory`, `name`): creates an empty, non-shared project
 `<directory>/<name>.gpr`, making the directory when needed, without opening it, and answers
 `{created, path, directory, name, directoryCreated}`. An existing `.gpr` or `.rep` of that name is
