@@ -682,6 +682,7 @@ public class HeadlessSession implements GhidraLaunchable {
 			preflight();
 			cancelHooks();
 			waiterCaps();
+			exclusiveQueued();
 			scheduling();
 			closeVsViewChange();
 			dbVersions();
@@ -2328,6 +2329,32 @@ public class HeadlessSession implements GhidraLaunchable {
 				release.countDown();
 				Waits.slots(lane -> 8);
 			}
+		}
+
+		/** What tells a reader held up by another reader (an exclusive request between them) from one that is not. */
+		private static void exclusiveQueued() {
+			ProgramEntry.ProgramLock lock = new ProgramEntry.ProgramLock();
+			lock.readLock().lock();
+			boolean before = lock.exclusiveQueued();
+			Thread writer = new Thread(() -> {
+				lock.writeLock().lock();
+				lock.writeLock().unlock();
+			});
+			writer.start();
+			long end = System.currentTimeMillis() + 20000;
+			while (!lock.exclusiveQueued() && System.currentTimeMillis() < end) {
+				Thread.onSpinWait();
+			}
+			boolean queued = lock.exclusiveQueued();
+			lock.readLock().unlock();
+			try {
+				writer.join(20000);
+			}
+			catch (InterruptedException e) {
+				Thread.currentThread().interrupt();
+			}
+			check("a program's lock says whether an exclusive request waits behind its readers",
+				!before && queued && !lock.exclusiveQueued());
 		}
 
 		/**

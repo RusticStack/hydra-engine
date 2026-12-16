@@ -1536,7 +1536,8 @@ tags; X9 an orphan decompiler process that is **suspended** (a busy one exits by
   for the `open_program` that opens the same program for the first time (one open per program; no trace request is
   involved, and it is not `foreignBlocked`); the wait counts as single-flight for the whole of that open, also after
   the opener has set the program object and while it builds its reply (a shared join that finds the program not
-  open yet counts too). Additive: `waits.foreignRecent` lists, newest last, up to 8 recent foreign waits (waiter
+  open yet counts too, and so does a wait for a read-only join). A reader counts another reader as its holder only while
+  an exclusive request waits between them. Additive: `waits.foreignRecent` lists, newest last, up to 8 recent foreign waits (waiter
   thread and call path, holder client, command, mode, age, whether the program was open) for diagnosing a non-zero
   `foreignBlocked`; it is absent while there is none. The engine knows no lineage; publish queue figures
   are Hydralysis's (`status show=queue`).

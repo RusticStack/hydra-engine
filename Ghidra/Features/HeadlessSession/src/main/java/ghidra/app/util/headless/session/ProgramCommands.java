@@ -333,7 +333,7 @@ final class ProgramCommands {
 		if (e == null) {
 			return null;
 		}
-		Lock l = e.acquire(false, wait, c, "open_program");
+		Lock l = e.acquire(false, wait, c, "open_program", !writable);
 		try {
 			if (p.programs.get(path) != e || e.program == null ||
 				(writable && !(e.mode == ProgramEntry.Mode.WRITABLE && e.owner == c)) ||
