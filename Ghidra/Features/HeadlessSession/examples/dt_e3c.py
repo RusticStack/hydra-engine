@@ -1280,7 +1280,9 @@ def t_chaos_oracle(c):
     exe = prepare(c)
     gpr = c.copy_fixture("e3cCh")
     proj = gpr.parent
-    d = c.daemon("e3c-ch", keepWarm=60, engine={"cleanupGraceS": 3, "abandonWaitS": 3})
+    # a quick lane for which the waiter cap (a quarter of it) is above the readers here: they all queue
+    # behind the refresh, and this test is not about the cap (on the default lane a small host refuses some)
+    d = c.daemon("e3c-ch", keepWarm=60, maxQuick=40, engine={"cleanupGraceS": 3, "abandonWaitS": 3})
     rs = []
     O = None
     try:
@@ -1333,10 +1335,10 @@ def t_chaos_oracle(c):
         oracle.check_k13(st, rep=rep)
         served = sum(1 for _, ok, _, _ in results if ok)
         refused = [r for r in results if not r[1] and r[2] not in (None,)]
-        dt.check(rep.ok, f"the oracle flags the readers' run: {rep.findings}")
+        dt.check(rep.ok, f"the oracle flags the readers' run: {rep.findings} {st['waits']}")
         dt.check(served > 200, f"only {served} reads were served")
-        dt.check(not [r for r in refused if r[2] == "busy"],
-                 f"readers were refused busy during the chaos: {refused[:3]}")
+        busy = [r for r in refused if r[2] == "busy"]
+        dt.check(not busy, f"readers were refused busy during the chaos: {len(busy)} times, {busy[:3]}")
         fb = st["waits"]["foreignBlocked"]
         # the control: an owner is killed under its own script; its readers wait and are counted
         gpr2 = c.copy_fixture("e3cCh2")

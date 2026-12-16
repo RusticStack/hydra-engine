@@ -637,7 +637,7 @@ final class Connection {
 			Boolean applied = null;
 			switch (cmd) {
 				case "rename", "comment", "edit", "apply_overlay", "save" -> applied = Boolean.FALSE;
-				case "script" -> {
+				case "script", "query" -> {
 					if (!phase.equals("running")) {
 						applied = Boolean.FALSE; // it never started
 					}

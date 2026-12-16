@@ -1362,8 +1362,9 @@ def t_promote_marker(c):
 
             th = threading.Thread(target=watch, daemon=True)
             th.start()
-            r = a.call("promote_overlay", overlay="ov", fork={"path": str(dest), "name": "F",
-                                                             "mode": "full"})
+            # a promote selects the fork it opened, so a second attempt has to name the program
+            r = a.call("promote_overlay", program=x["key"], overlay="ov",
+                       fork={"path": str(dest), "name": "F", "mode": "full"})
             stop.set()
             th.join(5)
             check(r["promoted"] == len(ops), f"{r}")

@@ -9,6 +9,27 @@ example `12.3-hydra.1`); its tag is `v` and the version. Releases are on
 
 ## Unreleased
 
+New command `create_project` (`directory`, `name`): creates an empty, non-shared project
+`<directory>/<name>.gpr`, making the directory when needed, without opening it, and answers
+`{created, path, directory, name, directoryCreated}`. An existing `.gpr` or `.rep` of that name is
+`conflict`, a directory that cannot be made `failed`, a bad name `bad_request`. Advertised as the
+capability `createProject` (version 1), quick lane, any protocol (PROTOCOL-3.md 3.4 and 8.22).
+Hydralysis already sends it and falls back to its `RusticSetup.java` script only on
+`unknown_command`.
+
+New command `query` (`request` or `requestFile`): asks one bounded question about a program with a query
+script built into the engine, through the same path as `script` (modes, locks, lanes, rollback, reply).
+It is the script `RusticQuery.java` of Hydralysis, which no longer has to ship Java for the engine to
+compile. Advertised as the capability `query` (version 1), any protocol (PROTOCOL-3.md 3.4 and 8.23).
+
+The default of `maxQuick` is now `max(8, CPUs)`, as `maxLong` already was; it was the CPU count. The lane also bounds
+how many requests may wait on one program, so on a 4-CPU host the fourth agent that opened a program at the same moment
+was refused `busy` where a larger host queued it. A configured `maxQuick` is unchanged.
+
+`waits.foreignBlocked` no longer counts a reader that other readers overtook: the holders were read after the lock was found
+busy, so when the exclusive holder released it in between, a reader that had just got the lock was recorded as blocking the next.
+Only the counter was wrong, no request waited longer.
+
 `env_to_carry` now carries the launcher's `HYDRA_*` variables onto the command line of the
 environment-free daemon routes (WMI `Win32_Process.Create`, one-shot scheduled task), next to the
 JVM option variables it already carried; the spawn helpers' own channels

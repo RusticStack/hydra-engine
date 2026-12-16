@@ -31,6 +31,7 @@ import ghidra.framework.model.*;
 import ghidra.framework.store.LockException;
 import ghidra.program.model.listing.*;
 import ghidra.util.Msg;
+import ghidra.util.NamingUtilities;
 import ghidra.util.NotOwnerException;
 import ghidra.util.exception.*;
 
@@ -53,6 +54,151 @@ final class ProjectCommands {
 	ProjectCommands(Session s) {
 		this.s = s;
 		Advertised.capability("format", 1); // the format block of project and info (3.4)
+		Advertised.capability("createProject", 1); // create_project (3.4, 8.22)
+	}
+
+	/** Serializes this daemon's {@code create_project} requests; each takes milliseconds. */
+	private static final Object CREATE_LOCK = new Object();
+
+	/**
+	 * {@code create_project} (any protocol; capability {@code createProject}): a new, empty,
+	 * non-shared project {@code <directory>/<name>.gpr}, the directory made first when it does
+	 * not exist. The project is closed again before the answer: nothing is opened or joined and
+	 * no lock is kept, so the client follows with {@code open_project}.
+	 */
+	JsonElement createProject(Client c, JsonObject req) {
+		CreateTarget t = createTarget(c.v3(), req);
+		synchronized (CREATE_LOCK) {
+			return create(t, (dir, name) -> SessionProject.create(
+				new ProjectLocator(dir.getPath(), name)));
+		}
+	}
+
+	/** Where {@code create_project} puts a project: an absolute, normalized directory and a name. */
+	record CreateTarget(File directory, String name) {
+		File gpr() {
+			return new File(directory, name + ProjectLocator.getProjectExtension());
+		}
+
+		File rep() {
+			return new File(directory, name + ProjectLocator.getProjectDirExtension());
+		}
+	}
+
+	/** Makes the project's files in a directory that exists (the seam the unit tests replace). */
+	interface ProjectMaker {
+		void make(File directory, String name) throws IOException, LockException;
+	}
+
+	/**
+	 * The fields of a {@code create_project} request: {@code directory} and {@code name}, both
+	 * non-empty strings; the name is a Ghidra project name ({@link NamingUtilities#checkProjectName})
+	 * without leading or trailing spaces and without the {@code .gpr}/{@code .rep} suffix.
+	 *
+	 * @throws SessionException {@code bad_request} naming the field
+	 */
+	static CreateTarget createTarget(boolean v3, JsonObject req) {
+		String directory = nonEmptyString(v3, req, "directory");
+		String name = nonEmptyString(v3, req, "name");
+		try {
+			NamingUtilities.checkProjectName(name);
+		}
+		catch (IllegalArgumentException e) {
+			throw SessionException.badRequest(v3, "bad project name: " + e.getMessage(), "name",
+				null);
+		}
+		String lower = name.toLowerCase(Locale.ROOT);
+		if (!name.equals(name.strip()) ||
+			lower.endsWith(ProjectLocator.getProjectExtension()) ||
+			lower.endsWith(ProjectLocator.getProjectDirExtension())) {
+			throw SessionException.badRequest(v3, "bad project name: " + name +
+				" (no leading or trailing spaces, no .gpr or .rep suffix)", "name", null);
+		}
+		File dir;
+		try {
+			dir = java.nio.file.Path.of(directory).toAbsolutePath().normalize().toFile();
+		}
+		catch (java.nio.file.InvalidPathException e) {
+			throw SessionException.badRequest(v3, "bad directory: " + e.getMessage(), "directory",
+				null);
+		}
+		return new CreateTarget(dir, name);
+	}
+
+	private static String nonEmptyString(boolean v3, JsonObject req, String field) {
+		JsonElement e = req.get(field);
+		if (e == null || !e.isJsonPrimitive() || !e.getAsJsonPrimitive().isString() ||
+			e.getAsString().isEmpty()) {
+			throw SessionException.badRequest(v3, field + " must be a non-empty string", field,
+				null);
+		}
+		return e.getAsString();
+	}
+
+	/**
+	 * Creates the project of {@code t} with {@code maker}. An existing {@code .gpr} or {@code .rep}
+	 * of that name is {@code conflict} and nothing is touched; a directory that cannot be made is
+	 * {@code failed}. A failed creation removes the {@code .gpr} and {@code .rep} it began (neither
+	 * existed before) and the directory when this call made it and it is empty again.
+	 *
+	 * @return {@code {created:true, path, directory, name, directoryCreated}}
+	 */
+	static JsonObject create(CreateTarget t, ProjectMaker maker) {
+		File dir = t.directory();
+		File gpr = t.gpr();
+		File rep = t.rep();
+		if (gpr.exists() || rep.exists()) {
+			throw new SessionException(SessionException.CONFLICT,
+				"project already exists: " + (gpr.exists() ? gpr : rep),
+				Json.of("gpr", gpr.getPath(), "name", t.name(), "suggest", "open_project"));
+		}
+		boolean madeDir = false;
+		if (!dir.isDirectory()) {
+			if (!dir.mkdirs() && !dir.isDirectory()) {
+				throw new SessionException(SessionException.FAILED, "cannot create " + dir);
+			}
+			madeDir = true;
+		}
+		String failure = null;
+		String code = SessionException.FAILED;
+		Exception cause = null;
+		try {
+			maker.make(dir, t.name());
+			if (!gpr.isFile()) {
+				failure = "Ghidra created no " + gpr;
+			}
+		}
+		catch (LockException e) {
+			code = SessionException.CONFLICT;
+			failure = "cannot create project " + gpr + ": " + e.getMessage();
+			cause = e;
+		}
+		catch (IOException | RuntimeException e) {
+			failure = "cannot create project " + gpr + ": " + e.getMessage();
+			cause = e;
+		}
+		if (failure != null) {
+			removeQuietly(gpr);
+			removeQuietly(rep);
+			if (madeDir) {
+				dir.delete(); // only when empty again
+			}
+			throw new SessionException(code, failure, null, cause);
+		}
+		return Json.of("created", true, "path", gpr.getPath(), "directory", dir.getPath(), "name",
+			t.name(), "directoryCreated", madeDir);
+	}
+
+	private static void removeQuietly(File f) {
+		if (!f.exists()) {
+			return;
+		}
+		try (java.util.stream.Stream<java.nio.file.Path> walk = java.nio.file.Files.walk(f.toPath())) {
+			walk.sorted(Comparator.reverseOrder()).forEach(p -> p.toFile().delete());
+		}
+		catch (IOException | UncheckedIOException e) {
+			Msg.warn(ProjectCommands.class, "create_project could not remove " + f + ": " + e);
+		}
 	}
 
 	/**

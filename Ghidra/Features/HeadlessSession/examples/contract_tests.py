@@ -438,7 +438,8 @@ def gs_capability_order():
     return ["errorNext", "expectAll", "idempotency", "laneHint", "maintLane", "queueInfo",
             "cancelWait", "forkReport", "format", "backup", "upgradeGate", "scriptIsolation",
             "scriptSha256", "attemptedChanges", "health", "identity", "seal",
-            "forkAtomic", "admission", "trace"]   # admission: E9, amendment A35; trace: WS-C
+            "forkAtomic", "admission", "trace",   # admission: E9, amendment A35; trace: WS-C
+            "createProject", "query"]              # createProject: 8.22; query: 8.23
 
 
 def self_test(c, *flags, engine=None):

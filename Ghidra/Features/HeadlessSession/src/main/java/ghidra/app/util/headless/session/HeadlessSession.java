@@ -79,7 +79,7 @@ public class HeadlessSession implements GhidraLaunchable {
 		                lock in -stateDir, named by -instance (default "default")
 		  -idleTimeout  without stdio: exit after this many seconds without clients (0: never)
 		  -keepWarm     keep an unused read-only program or project open this long (default 3600)
-		  -maxQuick     concurrent quick requests (default: CPU count)
+		  -maxQuick     concurrent quick requests (default: max(8, CPUs))
 		  -maxLong      concurrent long requests: analyze, import, script (and save, fork_project,
 		                refresh, reopen, promote_overlay on a protocol 2 connection)
 		                (default: max(8, CPUs); -set maxLong=<n> does the same)
@@ -177,14 +177,14 @@ public class HeadlessSession implements GhidraLaunchable {
 		DeferredInit.add("script bundles",
 			() -> GhidraScriptUtil.acquireBundleHostReference().add(scriptDirs, true, true));
 
-		// the lanes are sized as before (the JVM's processor count), never below the CPUs the OS
-		// grants the process. Lane slots are request concurrency (most of a quick request waits on
+		// the lanes are sized from the JVM's processor count, never below the CPUs the OS grants the
+		// process, and never below 8. Lane slots are request concurrency (most of a quick request waits on
 		// locks, the decompiler process or the disk), not CPU work: fewer slots than before refused
 		// readers busy that the old size served (lock waiter cap, chaos_oracle on a host whose
 		// affinity grants 16 of 24 CPUs). The CPU-bound pools use the granted CPUs (HydraCpu).
 		int cpus = Math.max(HydraCpu.grantedCpus(), Runtime.getRuntime().availableProcessors());
 		Msg.info(HeadlessSession.class, "cpu: " + HydraCpu.report());
-		int maxQuick = o.maxQuick > 0 ? o.maxQuick : cpus;
+		int maxQuick = o.maxQuick > 0 ? o.maxQuick : Scheduler.defaultQuickSlots(cpus);
 		// the long default is max(8, CPUs) (D40; it was a quarter of the CPUs, at least 2, and a
 		// 7th client's tiny script, save and fork waited 10 s behind six long ones)
 		int maxLong = o.maxLong > 0 ? o.maxLong
@@ -682,6 +682,7 @@ public class HeadlessSession implements GhidraLaunchable {
 			preflight();
 			cancelHooks();
 			waiterCaps();
+			exclusiveQueued();
 			scheduling();
 			closeVsViewChange();
 			dbVersions();
@@ -1814,12 +1815,12 @@ public class HeadlessSession implements GhidraLaunchable {
 		}
 
 		/** Commands that are long on every protocol. */
-		private static final List<String> LONG = List.of("analyze", "import", "script");
+		private static final List<String> LONG = List.of("analyze", "import", "script", "query");
 		/** Commands that are long on protocol 2 and maint on protocol 3 (D16, gate 2). */
 		private static final List<String> MAINT = List.of("save", "fork_project", "refresh",
 			"reopen", "promote_overlay");
 		private static final List<String> QUICK = List.of("list", "functions", "decompile",
-			"rename", "comment", "open_program", "switch", "open_project");
+			"rename", "comment", "open_program", "switch", "open_project", "create_project");
 		private static final List<String> NONE = List.of("ping", "hello", "status", "cancel",
 			"shutdown", "projects", "programs", "info", "close_project", "close_program", "edit",
 			"journal", "discard_edits", "project", "overlays", "apply_overlay", "drop_overlay",
@@ -1844,7 +1845,8 @@ public class HeadlessSession implements GhidraLaunchable {
 					boolean ok = true;
 					for (String cmd : LONG) {
 						// a script with lane:"quick" is quick on protocol 3 only
-						boolean hint = cmd.equals("script") && req == quickHint && v3;
+						boolean hint = (cmd.equals("script") || cmd.equals("query")) &&
+							req == quickHint && v3;
 						ok &= laneOf(cmd, req, v3) ==
 							(hint ? Scheduler.Lane.QUICK : Scheduler.Lane.LONG);
 					}
@@ -1886,9 +1888,10 @@ public class HeadlessSession implements GhidraLaunchable {
 				"protocol 2 never sees a note", notes && longHint.note() == null &&
 					absent.note() == null && v2hint.note() == null &&
 					v2hint.lane() == Scheduler.Lane.LONG);
-			check("the long default is max(8, CPUs) and the caps are quick max(1, n/2), long " +
+			check("the quick and long defaults are max(8, CPUs) and the caps are quick max(1, n/2), long " +
 				"max(1, n-1), maint 1",
-				Scheduler.defaultLongSlots(2) == 8 && Scheduler.defaultLongSlots(24) == 24 &&
+				Scheduler.defaultQuickSlots(4) == 8 && Scheduler.defaultQuickSlots(24) == 24 &&
+					Scheduler.defaultLongSlots(2) == 8 && Scheduler.defaultLongSlots(24) == 24 &&
 					Scheduler.defaultCap(Scheduler.Lane.QUICK, 24) == 12 &&
 					Scheduler.defaultCap(Scheduler.Lane.LONG, 8) == 7 &&
 					Scheduler.defaultCap(Scheduler.Lane.LONG, 1) == 1 &&
@@ -2326,6 +2329,32 @@ public class HeadlessSession implements GhidraLaunchable {
 				release.countDown();
 				Waits.slots(lane -> 8);
 			}
+		}
+
+		/** What tells a reader held up by another reader (an exclusive request between them) from one that is not. */
+		private static void exclusiveQueued() {
+			ProgramEntry.ProgramLock lock = new ProgramEntry.ProgramLock();
+			lock.readLock().lock();
+			boolean before = lock.exclusiveQueued();
+			Thread writer = new Thread(() -> {
+				lock.writeLock().lock();
+				lock.writeLock().unlock();
+			});
+			writer.start();
+			long end = System.currentTimeMillis() + 20000;
+			while (!lock.exclusiveQueued() && System.currentTimeMillis() < end) {
+				Thread.onSpinWait();
+			}
+			boolean queued = lock.exclusiveQueued();
+			lock.readLock().unlock();
+			try {
+				writer.join(20000);
+			}
+			catch (InterruptedException e) {
+				Thread.currentThread().interrupt();
+			}
+			check("a program's lock says whether an exclusive request waits behind its readers",
+				!before && queued && !lock.exclusiveQueued());
 		}
 
 		/**

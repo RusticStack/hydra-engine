@@ -450,6 +450,13 @@ fn the_write_helpers_send_the_protocols_fields() {
         .unwrap();
     session.save("prog", Some("bench tag"), None).unwrap();
     session
+        .create_project("C:/jobs/1/project", "analysis", None)
+        .unwrap();
+    let ask = json!({"action": "functions", "limit": 5});
+    session
+        .query("prog", ask.as_object().unwrap().clone(), Some(30), None)
+        .unwrap();
+    session
         .fork_project("p1", "C:/forks/a", Access::Writable, Some(600), None)
         .unwrap();
     session
@@ -487,6 +494,13 @@ fn the_write_helpers_send_the_protocols_fields() {
         json!([{"op": "signature", "address": "0x401000", "signature": "void f(int)"}])
     );
     assert_eq!(request("save")["comment"], json!("bench tag"));
+    let create = request("create_project");
+    assert_eq!(create["directory"], json!("C:/jobs/1/project"));
+    assert_eq!(create["name"], json!("analysis"));
+    let query = request("query");
+    assert_eq!(query["program"], json!("prog"));
+    assert_eq!(query["request"], ask);
+    assert_eq!(query["timeout"], json!(30));
     let fork = request("fork_project");
     assert_eq!(fork["project"], json!("p1"));
     assert_eq!(fork["path"], json!("C:/forks/a"));

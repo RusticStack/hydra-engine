@@ -17,6 +17,7 @@ package ghidra.app.util.headless.session;
 
 import java.io.IOException;
 
+import ghidra.framework.client.RepositoryAdapter;
 import ghidra.framework.data.DefaultProjectData;
 import ghidra.framework.main.AppInfo;
 import ghidra.framework.model.ProjectData;
@@ -70,6 +71,22 @@ final class SessionProject extends DefaultProject {
 			return new SessionProject(manager, locator);
 		}
 		return new SessionProject(manager, new DefaultProjectData(locator, false, false));
+	}
+
+	/**
+	 * Creates the new, empty, non-shared project {@code locator} on disk and closes it again: the
+	 * project is never registered, never made the active project and keeps no lock (the base
+	 * class's create path, through this class's {@link Manager}).
+	 */
+	static void create(ProjectLocator locator) throws IOException, LockException {
+		new Created(new Manager(), locator).close();
+	}
+
+	/** A project in the making: the base class's create constructor, nothing more. */
+	private static final class Created extends DefaultProject {
+		Created(Manager manager, ProjectLocator locator) throws IOException, LockException {
+			super(manager, locator, (RepositoryAdapter) null);
+		}
 	}
 
 	boolean isWritable() {

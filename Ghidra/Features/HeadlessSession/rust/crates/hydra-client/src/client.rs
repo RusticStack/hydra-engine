@@ -366,6 +366,29 @@ impl Session {
         self.call("script", f, deadline)
     }
 
+    /// `query`: asks one bounded question about a program with the engine's built-in query script;
+    /// the reply is that of [`Session::script`], its `output` one JSON line. An engine without the
+    /// `query` capability answers `unknown_command`.
+    ///
+    /// # Errors
+    /// As [`Session::call`].
+    pub fn query(
+        &self,
+        program: &str,
+        request: Map<String, Value>,
+        timeout_s: Option<u64>,
+        deadline: Option<f64>,
+    ) -> Result<Value> {
+        let mut f = fields([
+            ("program", Value::String(program.to_owned())),
+            ("request", Value::Object(request)),
+        ]);
+        if let Some(timeout_s) = timeout_s {
+            f.insert("timeout".to_owned(), Value::from(timeout_s));
+        }
+        self.call("query", f, deadline)
+    }
+
     /// The byte/xref/symbol read the benchmark's agents run: `BenchRead.java` over `addresses`,
     /// answering its printed lines.
     ///
@@ -386,6 +409,30 @@ impl Session {
             .and_then(Value::as_str)
             .unwrap_or_default()
             .to_owned())
+    }
+
+    /// `create_project`: creates the empty, non-shared project `<directory>/<name>.gpr`
+    /// (making the directory when needed) without opening it; the reply carries `created`,
+    /// `path`, `directory`, `name` and `directoryCreated`. An engine without the
+    /// `createProject` capability answers `unknown_command`.
+    ///
+    /// # Errors
+    /// As [`Session::call`]; the engine may answer `conflict` (the project exists),
+    /// `failed` (the directory cannot be made) or `bad_request` here.
+    pub fn create_project(
+        &self,
+        directory: &str,
+        name: &str,
+        deadline: Option<f64>,
+    ) -> Result<Value> {
+        self.call(
+            "create_project",
+            fields([
+                ("directory", Value::String(directory.to_owned())),
+                ("name", Value::String(name.to_owned())),
+            ]),
+            deadline,
+        )
     }
 
     /// `close_project`: leaves the project, closing this client's programs there.

@@ -67,11 +67,13 @@ final class ScriptCommands {
 		Advertised.capability("scriptIsolation", 2);
 		Advertised.capability("scriptSha256", 1);
 		Advertised.capability("attemptedChanges", 1);
+		Advertised.capability("query", 1); // the built-in query script (3.4, 8.23)
 		synchronized (ScriptCommands.class) {
 			if (!registered) {
 				registered = true;
 				// the request validation the command itself runs (3.5): one method, two callers
 				Preflight.register("script", ScriptCommands::validate);
+				Preflight.register("query", ScriptCommands::validateQuery);
 				// H4: the resolved-script cache's figures (an added member of health only)
 				Health.contribute("scriptCache", ScriptClassCache::describe);
 				// the same figures under the name of the cache this one replaced (one cache now)
@@ -107,6 +109,61 @@ final class ScriptCommands {
 		}
 	}
 
+	/**
+	 * Stands for {@link QueryScript} where a script file is expected. It is compared by identity and
+	 * never read: {@link #runScript} makes the instance, {@link #sha256} hashes the class.
+	 */
+	static final ResourceFile QUERY = new ResourceFile(new File("query"));
+
+	/** What a reply names a script: its file, or {@code query} for the built-in one. */
+	private static String label(ResourceFile src) {
+		return src == QUERY ? "query" : src.getAbsolutePath();
+	}
+
+	/**
+	 * A {@code query} request: {@code request} (an object) or {@code requestFile} (the path of a file
+	 * holding one), exactly one of them, and none of the fields that only mean something for a
+	 * script file.
+	 */
+	static void validateQuery(String cmd, JsonObject req) {
+		boolean inline = Json.has(req, "request");
+		if (inline == Json.has(req, "requestFile")) {
+			throw SessionException.badRequest(true,
+				"query takes either request (an object) or requestFile (a path)", "request", null);
+		}
+		if (inline && !req.get("request").isJsonObject()) {
+			throw SessionException.badRequest(true, "request must be an object", "request", null);
+		}
+		if (!inline) {
+			Json.str(req, "requestFile");
+		}
+		for (String field : List.of("script", "scriptSha256", "args")) {
+			if (Json.has(req, field)) {
+				throw SessionException.badRequest(true, "query does not take " + field, field, null);
+			}
+		}
+		if ("worker".equals(isolationOf(req))) {
+			throw SessionException.badRequest(true, "query does not run in a worker", "isolation",
+				List.of("shared", "exclusive", "private"));
+		}
+	}
+
+	/** The {@code script} request a valid {@code query} request stands for. */
+	static JsonObject queryAsScript(JsonObject req) {
+		validateQuery("query", req);
+		JsonObject r = new JsonObject();
+		for (Map.Entry<String, JsonElement> f : req.entrySet()) {
+			if (!f.getKey().equals("request") && !f.getKey().equals("requestFile")) {
+				r.add(f.getKey(), f.getValue());
+			}
+		}
+		JsonArray args = new JsonArray();
+		args.add(Json.has(req, "request") ? Json.GSON.toJson(req.get("request"))
+				: "@" + Json.str(req, "requestFile"));
+		r.add("args", args);
+		return r;
+	}
+
 	/** The requested {@code isolation}, or null when the request did not name one. */
 	static String isolationOf(JsonObject req) {
 		JsonElement e = req.get("isolation");
@@ -138,6 +195,22 @@ final class ScriptCommands {
 		return v;
 	}
 
+	/** The SHA-256 of the built-in query class, hashed on first use. */
+	private static final class QueryHash {
+		static final String SHA = compute();
+
+		private static String compute() {
+			try (InputStream in = QueryScript.class.getResourceAsStream("QueryScript.class")) {
+				return HexFormat.of()
+						.formatHex(
+							MessageDigest.getInstance("SHA-256").digest(in.readAllBytes()));
+			}
+			catch (IOException | NoSuchAlgorithmException ex) {
+				throw new IllegalStateException(ex);
+			}
+		}
+	}
+
 	private record Hashed(long size, long mtime, String sha) {
 	}
 
@@ -146,6 +219,9 @@ final class ScriptCommands {
 
 	/** The SHA-256 of the resolved script file, hex. */
 	static String sha256(ResourceFile src) {
+		if (src == QUERY) {
+			return QueryHash.SHA;
+		}
 		String key = src.getAbsolutePath();
 		long size = src.length();
 		long mtime = src.lastModified();
@@ -217,7 +293,19 @@ final class ScriptCommands {
 	 */
 	JsonElement script(Client c, JsonObject req, RequestMonitor m) {
 		String name = Json.str(req, "script");
-		ResourceFile src = findScript(name);
+		return script(c, findScript(name), name, req, m);
+	}
+
+	/**
+	 * {@code query} (any protocol; capability {@code query}): runs the built-in {@link QueryScript}
+	 * the way {@link #script} runs a file, with the same modes, isolation, lanes and reply.
+	 */
+	JsonElement query(Client c, JsonObject req, RequestMonitor m) {
+		return script(c, QUERY, "query", queryAsScript(req), m);
+	}
+
+	private JsonElement script(Client c, ResourceFile src, String name, JsonObject req,
+			RequestMonitor m) {
 		boolean v3 = c.v3();
 		String iso = null;
 		if (v3) {
@@ -283,7 +371,7 @@ final class ScriptCommands {
 			String id = ScriptResults.id(req);
 			String out = ScriptResults.output(stored, id);
 			if (out != null) {
-				JsonObject r = Json.of("script", src.getAbsolutePath(), "mode", "contained", "program",
+				JsonObject r = Json.of("script", label(src), "mode", "contained", "program",
 					e.key, "seconds", (System.nanoTime() - t0) / 1e9, "chars", out.length(),
 					"truncated", false, "output", out, "changed", false, "unsaved", p.isChanged());
 				Json.put(r, "artifact", Json.str(req, "artifact", null));
@@ -645,7 +733,7 @@ final class ScriptCommands {
 		PrintWriter pw = new PrintWriter(sw, true);
 		// H4: an unchanged script that loaded cleanly before needs no bundle activation; the hit
 		// takes no lock (ScriptClassCache says when an entry is valid)
-		GhidraScript s = ScriptClassCache.instance(src);
+		GhidraScript s = src == QUERY ? new QueryScript() : ScriptClassCache.instance(src);
 		if (s == null) {
 			synchronized (SCRIPT_COMPILE) {
 				// Hydra: callers that queued here while another one loaded the same script find it
@@ -714,7 +802,7 @@ final class ScriptCommands {
 			ScriptClassCache.exitRun(permit);
 		}
 		String out = sw.toString();
-		JsonObject r = Json.of("script", src.getAbsolutePath(), "mode", mode, "program",
+		JsonObject r = Json.of("script", label(src), "mode", mode, "program",
 			e == null ? null : e.key, "seconds", (System.nanoTime() - t0) / 1e9, "chars",
 			out.length(), "truncated", out.length() > cap, "output",
 			out.length() > cap ? out.substring(0, cap) : out, "changed",

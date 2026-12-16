@@ -717,7 +717,8 @@ DEFAULTS = {
                              # spec validation, the Sleigh preprocessor (JIT_ONE_SHOT); C1 only
     "idleTimeout": 0,        # seconds without clients before the daemon exits; 0: stay up
     "keepWarm": 3600,        # seconds an unused read-only program stays open; 0: close at once
-    "maxQuick": 0,           # concurrent quick requests (decompile, ...); 0: CPU count
+    "maxQuick": 0,           # concurrent quick requests (decompile, ...); 0: max(8, CPUs)
+                             # (12.3-hydra.7 and earlier: CPU count)
     "maxLong": 0,            # concurrent long requests (analyze, import, script); 0: max(8, CPUs)
                              # (E3a, D40; an engine before hydra.4 still uses CPUs/4, at least 2)
     "maxImports": 0,         # concurrent imports (each also takes a long slot); 0: max(CPU/4, heap/2GB), 1..4

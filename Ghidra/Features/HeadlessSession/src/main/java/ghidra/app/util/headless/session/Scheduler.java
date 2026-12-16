@@ -77,6 +77,16 @@ final class Scheduler {
 	}
 
 	/**
+	 * The quick lane's default is {@code max(8, CPUs)} too. A slot is request concurrency, not CPU
+	 * work (the decompiler gate has its own permits), and the lane bounds how many requests may wait
+	 * on one lock ({@link Waits#cap(int)}): with 4 slots for 4 CPUs the fourth client that opened a
+	 * program at the same moment was refused {@code busy}.
+	 */
+	static int defaultQuickSlots(int cpus) {
+		return Math.max(8, cpus);
+	}
+
+	/**
 	 * Reads every lane setting once, so that a value that is not an integer is a usage error at
 	 * start-up ({@link IllegalArgumentException} naming the key) and not a failure later.
 	 */
@@ -106,12 +116,12 @@ final class Scheduler {
 		switch (cmd) {
 			case "analyze", "import":
 				return new Decision(Lane.LONG, null);
-			case "script":
+			case "script", "query":
 				return v3 ? scriptLane(req) : new Decision(Lane.LONG, null);
 			case "save", "fork_project", "refresh", "reopen", "promote_overlay":
 				return new Decision(v3 ? Lane.MAINT : Lane.LONG, null);
 			case "list", "functions", "decompile", "rename", "comment", "open_program", "switch",
-					"open_project":
+					"open_project", "create_project":
 				return new Decision(Lane.QUICK, null);
 			case "trace_open", "trace_append", "trace_mark", "trace_query", "trace_explain",
 					"trace_diff", "trace_check", "trace_export", "trace_close", "trace_list",
