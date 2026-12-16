@@ -42,6 +42,10 @@ was refused `busy` where a larger host queued it. A configured `maxQuick` is unc
 busy, so when the exclusive holder released it in between, a reader that had just got the lock was recorded as blocking the next.
 Only the counter was wrong, no request waited longer.
 
+A script worker that is terminated from outside while it starts could still report a failure of its own before it ended
+(`OutOfMemoryError: unable to create native thread`), and the request then failed as `script failed`. A failure from a worker
+that ends with an exit code other than 0 is now `worker_died`, with what the worker reported in `details.lastFailure`.
+
 `env_to_carry` now carries the launcher's `HYDRA_*` variables onto the command line of the
 environment-free daemon routes (WMI `Win32_Process.Create`, one-shot scheduled task), next to the
 JVM option variables it already carried; the spawn helpers' own channels

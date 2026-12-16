@@ -14,6 +14,8 @@ Rule (as in the earlier notes): a claim appears only with the run that produced 
   fourth client that opened a program at the same moment was refused `busy`. A configured value is unchanged.
 - **`waits.foreignBlocked`** no longer records a reader that has just got the lock as blocking the next reader. Only the counter was
   wrong, no request waited longer.
+- **A script worker terminated from outside** is now reported as `worker_died`. One that was starting threads at that moment could
+  report `unable to create native thread` first, and the request failed as if the script had. The report is in `details.lastFailure`.
 - **`HYDRA_*` variables** reach a daemon started through WMI or a scheduled task. This is the open investigation named in the
   notes of 12.3-hydra.7.
 
@@ -32,6 +34,10 @@ also fail on the released 12.3-hydra.7, three of them once its JVM is limited to
 | `chaos_oracle` | seven readers behind one refresh, over the same cap | the test sets the lane it needs |
 | `per_key_cap_conserving` | the bound on concurrent scripts (2 on a small host) starts further ones 2 s late | the test turns it off |
 | `promote_marker` | the second attempt looked at the wrong program | test |
+
+A fifth, `e7_kill_by_hand`, failed in one later run. Repeated on the hosted runner, a worker reported the failure described above in 1 of
+60 runs with a kill and in 0 of 360 without one. The test now also sends that report on purpose: it fails on the engine before the fix
+and passes with it.
 
 **Run locally** (Windows 11, JVM limited to 4 CPUs): `chaos_oracle` passed 9 of 10 runs; the other served 166 reads where the test
 asks for more than 200, on a loaded machine. `first_open_attribution`, with 40 ms between the two steps of the counter that raced,

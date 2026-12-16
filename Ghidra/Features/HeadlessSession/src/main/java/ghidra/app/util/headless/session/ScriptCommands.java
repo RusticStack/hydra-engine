@@ -637,6 +637,9 @@ final class ScriptCommands {
 			Json.put(d, "reason", heap ? "worker_heap" : "worker_died");
 			Json.put(d, "exitCode", o.exitCode());
 			Json.put(d, "stderr", o.stderrTail());
+			if (o.lastFailure() != null) {
+				d.add("lastFailure", o.lastFailure());
+			}
 			throw new SessionException(SessionException.FAILED,
 				heap ? "the script worker ran out of heap (workerHeapMb " +
 					Math.max(128, Settings.integer("workerHeapMb", ScriptWorker.DEFAULT_HEAP_MB)) +

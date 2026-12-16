@@ -127,6 +127,22 @@ public class E7Deaf extends GhidraScript {
     }
 }
 """
+#: What a worker does when it is terminated while it starts a thread: it reports that failure, then ends
+#: with the exit code of whoever terminated it. Seen on the CI runner, about once in 60 kills.
+LAST_WORDS = """// @category HeadlessSession.Test
+import ghidra.app.script.GhidraScript;
+import java.io.FileDescriptor;
+import java.io.FileOutputStream;
+public class E7LastWords extends GhidraScript {
+    @Override protected void run() throws Exception {
+        FileOutputStream pipe = new FileOutputStream(FileDescriptor.out);
+        pipe.write(("{\\"ev\\":\\"result\\",\\"failure\\":{\\"type\\":\\"OutOfMemoryError\\","
+            + "\\"message\\":\\"unable to create native thread\\",\\"cancelled\\":false}}\\n").getBytes());
+        pipe.flush();
+        Runtime.getRuntime().halt(Integer.parseInt(getScriptArgs()[0]));
+    }
+}
+"""
 PROJECT = """// @category HeadlessSession.Test
 import ghidra.app.script.GhidraScript;
 import ghidra.framework.model.DomainFile;
@@ -174,7 +190,8 @@ def windows_only():
 def prepare(c):
     exe = bl.prepare(c)
     for n, text in (("E7Name.java", NAME), ("E7Mutate.java", MUTATE), ("E7Deaf.java", DEAF),
-                    ("E7Project.java", PROJECT), ("E7Alloc.java", ALLOC)):
+                    ("E7Project.java", PROJECT), ("E7Alloc.java", ALLOC),
+                    ("E7LastWords.java", LAST_WORDS)):
         (c.scripts / n).write_text(text)
     return exe
 
@@ -451,7 +468,19 @@ def t_kill_by_hand(c):
         dt.wait_for(lambda: long_in_use(I) == 0, "the slot to be free", 10)
         r = run_worker(R, c, "E7Name.java")
         dt.check("name" in r["output"], f"the next request: {r}")
-        return "a worker killed by hand failed that one request (worker_died); the next request ran in a new worker"
+        # a failure the dying worker still got out is a symptom of the kill, not the script's own failure
+        e, _ = error_of(c, R, script=c.script("E7LastWords.java"), isolation="worker", args=["10"], timeout=120)
+        dt.check(e.code == "failed" and e.details.get("reason") == "worker_died" and
+                 e.details.get("exitCode") == 10 and
+                 e.details.get("lastFailure", {}).get("type") == "OutOfMemoryError", f"{e.code}: {e}; {e.details}")
+        dt.check(workers(I)["died"] == 2, f"health {workers(I)}")
+        # the same report from a worker that ends normally is the script's failure
+        e, _ = error_of(c, R, script=c.script("E7LastWords.java"), isolation="worker", args=["0"], timeout=120)
+        dt.check(e.code == "failed" and "reason" not in e.details and "OutOfMemoryError" in str(e),
+                 f"{e.code}: {e}; {e.details}")
+        dt.check(workers(I)["died"] == 2, f"health {workers(I)}")
+        return ("a worker killed by hand failed that one request (worker_died), also when it reported a failure on "
+                "its way out; the next request ran in a new worker")
     finally:
         close_all(R, I)
         stop(d)
