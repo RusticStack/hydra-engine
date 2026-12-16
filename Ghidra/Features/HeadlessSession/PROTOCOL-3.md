@@ -418,7 +418,7 @@ protocol (5.1); (2) `laneOf(cmd, req, v3)` moves `save`, `fork_project`, `refres
 **Capabilities** (object, name to integer version; a new minor feature raises the number and needs no
 new protocol): `errorNext`, `expectAll`, `idempotency`, `laneHint`, `maintLane`, `queueInfo`,
 `cancelWait`, `forkReport`, `format`, `backup`, `upgradeGate`, `scriptIsolation`, `scriptSha256`,
-`attemptedChanges`, `health`, `identity`, and (revision 6, 3.13) `seal`, `forkAtomic`, `admission`, `waitsAttribution`, (8.20) `trace` and (8.22) `createProject`. A client uses a feature only if its capability is present.
+`attemptedChanges`, `health`, `identity`, and (revision 6, 3.13) `seal`, `forkAtomic`, `admission`, `waitsAttribution`, (8.20) `trace`, (8.22) `createProject` and (8.23) `query`. A client uses a feature only if its capability is present.
 An engine without `capabilities` (hydra.2/3) is "degraded": 7.5.
 
 **Who registers what.** Only E1 owns `hello`/`Session.info`, but every package adds its own
@@ -620,6 +620,29 @@ opened or joined and no lock is kept, so the client follows with `open_project`.
   are not coordinated beyond Ghidra's own project lock.
 - An engine without the command (12.3-hydra.7 and earlier) answers `unknown_command`; a client falls back on its own (Hydralysis
   runs `RusticSetup.java` then) and uses the command when `capabilities.createProject` is present.
+
+#### `query` (new, any protocol, capability `query`, 8.23)
+
+Asks one bounded, address-based question about a program, or replays a batch of cited edits on one the
+client owns. It runs the engine's built-in query script (`QueryScript`) exactly as `script` runs a file:
+the same modes (`owner`, `contained`, `private`), locks, lanes, time limits, `pure` results and overlay
+support, and the same reply, with `script:"query"` and one JSON line in `output`.
+
+```json
+{"id":5,"cmd":"query","program":"p1:/a.exe","lane":"quick","timeout":35,"pure":true,
+ "request":{"id":"q1","action":"decompile","address":"0x140001000","limit":20,"timeout_s":30}}
+```
+
+- `request` (an object) or `requestFile` (the path of a UTF-8 file holding one): exactly one of them.
+  `action`, `limit` and `timeout_s` are required inside it.
+- Read actions: `overlay_state`, `decompile`, `function`, `functions`, `xrefs`, `types`, `type`, `data`,
+  `scan`, `variables`, `dossier`, `blocks`, `pcode`, `trace`, `vcalls`, `vtables`, `writes`, `orphans`,
+  `fingerprints`, `annotation_probe`. `type_edit` run contained is a dry run. `apply_overlays` keeps its
+  changes only on a program the client owns writable.
+- A question that cannot be answered is `ok:true` at the protocol level with `"ok":false`, `error`,
+  `error_kind` and `recoverable` in the JSON line, as from the script.
+- `script`, `args` and `scriptSha256` are refused (`bad_request`, v3: `details.field`), and so is
+  `isolation:"worker"`.
 
 #### `open_project`, `project`, `info`: `format` (v3)
 
@@ -898,7 +921,7 @@ is not touched:
 
 | Lane | Commands | Slots (config) |
 |---|---|---|
-| `quick` | `list`, `functions`, `decompile`, `rename`, `comment`, `open_program`, `switch`, `open_project`, `create_project` (8.22); **`script` only with `lane:"quick"` and a bounded `timeout`**; `health`, `ping`, `status`, `cancel` need none | `maxQuick` (CPU count) |
+| `quick` | `list`, `functions`, `decompile`, `rename`, `comment`, `open_program`, `switch`, `open_project`, `create_project` (8.22); **`script` and `query` (8.23) only with `lane:"quick"` and a bounded `timeout`**; `health`, `ping`, `status`, `cancel` need none | `maxQuick` (CPU count) |
 | `long` | `analyze`, `import`, `script` (default) | `maxLong` (revision 6, D40: `max(8, CPUs)`; rev5 CPUs/4, at least 2) |
 | `maint` (new) | `fork_project`, `refresh`, `reopen`, `promote_overlay`, `save`, **for a v3 connection**; a v2 connection keeps them in `long` | `maintSlots` (revision 6: 4; rev5 2) |
 
@@ -4571,6 +4594,18 @@ no capability and can use the command all the same (a new command cannot change 
 Tests: `src/test/java/.../CreateProjectTest.java` (field and name validation, the `.gpr`/`.rep`
 conflict, the directory that cannot be made, the clean-up of a failed creation, the answer, the
 advertisement and the lane).
+
+### 8.23 Revision 8.19: `query` (capability `query`, Hydralysis Java removal wave 2)
+
+Additive; `minClient` and the protocol numbers are unchanged. The script `RusticQuery.java` of Hydralysis
+is now `QueryScript` in this module, and `query` (3.4) runs it, so a client no longer ships Java for the
+engine to compile. `ScriptCommands.query` turns the request into the `script` request it stands for and
+takes the same path; only the loading differs. The key of a `pure` result holds the hash of the class in
+place of the hash of a script file. Option and transaction names stored in programs (`RusticRE`) are
+unchanged.
+
+Tests: `src/test/java/.../QueryCommandTest.java` (fields, the request it stands for, lanes) and
+`rusticquery_read` in `examples/dt_e4.py`, which no longer needs a Hydralysis checkout.
 
 ### W0
 

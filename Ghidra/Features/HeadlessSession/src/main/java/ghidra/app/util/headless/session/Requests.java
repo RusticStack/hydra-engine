@@ -76,7 +76,7 @@ final class Requests {
 		registered = true;
 		Preflight.register(Preflight.ALL, (cmd, req) -> {
 			switch (cmd) {
-				case "script", "analyze", "import" -> Json.num(req, "timeout", 0, 0, 7 * 86_400);
+				case "script", "query", "analyze", "import" -> Json.num(req, "timeout", 0, 0, 7 * 86_400);
 				case "decompile" -> {
 					// QueryCommands.function(): an address, or else a name (one of the two)
 					if (!Json.has(req, "address")) {

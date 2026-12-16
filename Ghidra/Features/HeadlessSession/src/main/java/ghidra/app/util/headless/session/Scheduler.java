@@ -106,7 +106,7 @@ final class Scheduler {
 		switch (cmd) {
 			case "analyze", "import":
 				return new Decision(Lane.LONG, null);
-			case "script":
+			case "script", "query":
 				return v3 ? scriptLane(req) : new Decision(Lane.LONG, null);
 			case "save", "fork_project", "refresh", "reopen", "promote_overlay":
 				return new Decision(v3 ? Lane.MAINT : Lane.LONG, null);

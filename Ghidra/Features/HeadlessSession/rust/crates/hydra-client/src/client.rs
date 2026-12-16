@@ -366,6 +366,29 @@ impl Session {
         self.call("script", f, deadline)
     }
 
+    /// `query`: asks one bounded question about a program with the engine's built-in query script;
+    /// the reply is that of [`Session::script`], its `output` one JSON line. An engine without the
+    /// `query` capability answers `unknown_command`.
+    ///
+    /// # Errors
+    /// As [`Session::call`].
+    pub fn query(
+        &self,
+        program: &str,
+        request: Map<String, Value>,
+        timeout_s: Option<u64>,
+        deadline: Option<f64>,
+    ) -> Result<Value> {
+        let mut f = fields([
+            ("program", Value::String(program.to_owned())),
+            ("request", Value::Object(request)),
+        ]);
+        if let Some(timeout_s) = timeout_s {
+            f.insert("timeout".to_owned(), Value::from(timeout_s));
+        }
+        self.call("query", f, deadline)
+    }
+
     /// The byte/xref/symbol read the benchmark's agents run: `BenchRead.java` over `addresses`,
     /// answering its printed lines.
     ///

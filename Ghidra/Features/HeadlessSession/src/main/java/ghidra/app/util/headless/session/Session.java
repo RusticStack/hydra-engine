@@ -548,7 +548,7 @@ final class Session {
 		}
 		Scheduler.bind(slot); // the optional slot yield of a lock wait finds its ticket here (D39)
 		try {
-			if (cmd.equals("script") || cmd.equals("import") || cmd.equals("analyze")) {
+			if (cmd.equals("script") || cmd.equals("query") || cmd.equals("import") || cmd.equals("analyze")) {
 				DeferredInit.await(); // the TLS context and the script framework
 			}
 			if (Json.has(req, "overlay") && overlayScoped(cmd)) {
@@ -613,6 +613,7 @@ final class Session {
 				});
 				case "import" -> imports.importProgram(c, req, m);
 				case "script" -> scripts.script(c, req, m);
+				case "query" -> scripts.query(c, req, m);
 				default -> throw new SessionException(SessionException.UNKNOWN_COMMAND,
 					"unknown cmd '" + cmd + "'; send status or see the README for the list");
 			};

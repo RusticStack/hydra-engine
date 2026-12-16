@@ -32,8 +32,8 @@ All of these ask for protocol 3 (the protocol 2 behaviour is ``cc_e4.py``'s). Th
   after it was hashed is refused, the right digest runs.
 * ``unsaved_ignored``: a program with an unsaved edit: ``shared`` sees it, ``private`` does not and
   says how many edits it missed.
-* ``rusticquery_read``: the RusticQuery read actions (the real script of Hydralysis, when it is
-  there) report ``attemptedChanges:false`` in ``shared`` and ``private`` mode.
+* ``rusticquery_read``: the read actions of the ``query`` command (once the RusticQuery script of
+  Hydralysis) report ``attemptedChanges:false`` in ``shared`` and ``private`` mode.
 * ``private_beside_holder`` (BP24): a ``private`` script and a new overlay open while the base is
   held exclusively by a script; the overlay's base wait is timed.
 * ``private_open_cost``: the open cost of ``private`` on the project given with ``--project`` (KotOR
@@ -65,10 +65,6 @@ except ImportError:  # loaded by path (daemon_tests.load_dt) before dt_baseline 
     _spec.loader.exec_module(bl)
 
 TRANSIENT_NAME = bl.TRANSIENT_NAME
-#: the real RusticQuery of Hydralysis (it is only read); override with HYDRA_RUSTICQUERY
-RUSTICQUERY = os.environ.get(
-    "HYDRA_RUSTICQUERY",
-    "RusticRE/src/hydralysis/scripts/RusticQuery.java")
 
 NAME = """// @category HeadlessSession.Test
 import ghidra.app.script.GhidraScript;
@@ -545,12 +541,6 @@ def t_rusticquery_read(c):
     X = None
     try:
         X = session(c, d, gpr, exe, "runner")
-        src = pathlib.Path(RUSTICQUERY)
-        if not src.is_file():
-            return f"skipped: {src} (RusticQuery of Hydralysis) is not there"
-        script = c.scripts / "RusticQuery.java"
-        script.write_bytes(src.read_bytes())
-        sha = hashlib.sha256(script.read_bytes()).hexdigest()
         fn = first_function(X)
         base = {"timeout_s": 30, "expected_sha256": "", "contains": "", "cursor": "", "limit": 20,
                 "options": {}}
@@ -559,8 +549,8 @@ def t_rusticquery_read(c):
             for action, extra in (("functions", {}), ("xrefs", {"address": fn}),
                                   ("decompile", {"address": fn})):
                 req = dict(base, id=f"e4-{iso}-{action}", action=action, **extra)
-                r = X.call("script", script=str(script), args=[json.dumps(req)], isolation=iso,
-                           scriptSha256=sha, lane="quick", timeout=60, wait=120000)
+                r = X.call("query", request=req, isolation=iso, lane="quick", timeout=60,
+                           wait=120000)
                 body = json.loads(r["output"].strip().splitlines()[-1])
                 dt.check(body.get("ok") is True, f"{iso} {action}: {r['output'][:300]}")
                 dt.check(r["attemptedChanges"] is False and r["attemptedChangesCount"] == 0,
@@ -568,7 +558,7 @@ def t_rusticquery_read(c):
                          f"{r['attemptedChangesCount']}")
                 dt.check(r["isolation"] == iso and r["lane"] == "quick", f"{iso} {action}: {r}")
                 seen.append(f"{iso}/{action}")
-        return f"RusticQuery read actions attempted no change: {', '.join(seen)}"
+        return f"query read actions attempted no change: {', '.join(seen)}"
     finally:
         close_all(X)
         d.stop(force=True)

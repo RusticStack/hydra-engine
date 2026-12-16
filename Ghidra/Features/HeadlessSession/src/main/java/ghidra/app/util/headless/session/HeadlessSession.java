@@ -1814,7 +1814,7 @@ public class HeadlessSession implements GhidraLaunchable {
 		}
 
 		/** Commands that are long on every protocol. */
-		private static final List<String> LONG = List.of("analyze", "import", "script");
+		private static final List<String> LONG = List.of("analyze", "import", "script", "query");
 		/** Commands that are long on protocol 2 and maint on protocol 3 (D16, gate 2). */
 		private static final List<String> MAINT = List.of("save", "fork_project", "refresh",
 			"reopen", "promote_overlay");
@@ -1844,7 +1844,8 @@ public class HeadlessSession implements GhidraLaunchable {
 					boolean ok = true;
 					for (String cmd : LONG) {
 						// a script with lane:"quick" is quick on protocol 3 only
-						boolean hint = cmd.equals("script") && req == quickHint && v3;
+						boolean hint = (cmd.equals("script") || cmd.equals("query")) &&
+							req == quickHint && v3;
 						ok &= laneOf(cmd, req, v3) ==
 							(hint ? Scheduler.Lane.QUICK : Scheduler.Lane.LONG);
 					}

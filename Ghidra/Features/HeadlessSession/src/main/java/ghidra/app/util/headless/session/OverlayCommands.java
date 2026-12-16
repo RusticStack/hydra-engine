@@ -58,7 +58,7 @@ final class OverlayCommands {
 	static boolean overlayScoped(String cmd) {
 		return switch (cmd) {
 			case "open_program", "switch", "info", "functions", "decompile", "rename", "comment",
-					"script", "apply_overlay", "drop_overlay" ->
+					"script", "query", "apply_overlay", "drop_overlay" ->
 				true;
 			default -> false;
 		};
@@ -150,7 +150,7 @@ final class OverlayCommands {
 			boolean write = cmd.equals("apply_overlay") || cmd.equals("rename") ||
 				cmd.equals("comment") || cmd.equals("drop_overlay");
 			// a script may change the program too, so it gets one of its own like a change does
-			boolean needsProgram = write || cmd.equals("script");
+			boolean needsProgram = write || cmd.equals("script") || cmd.equals("query");
 			JsonArray batch = null;
 			boolean noProgram = o.error == null && o.program == null;
 			if (noProgram && needsProgram && !cmd.equals("drop_overlay")) {
@@ -218,14 +218,17 @@ final class OverlayCommands {
 					case "functions" -> withOverlay(o, s.queries.functions(view, req));
 					case "decompile" -> withOverlay(o,
 						s.queries.decompile(view, o, req, m));
-					case "script" -> {
-						ResourceFile src = findScript(Json.str(req, "script"));
+					case "script", "query" -> {
+						boolean query = cmd.equals("query");
+						ResourceFile src = query ? ScriptCommands.QUERY
+								: findScript(Json.str(req, "script"));
+						JsonObject run = query ? ScriptCommands.queryAsScript(req) : req;
 						m.deadline(Json.num(req, "timeout", 0, 0, 7 * 86_400));
 						// a script may undo: give it the default undo history (lightOverlays)
 						o.bytesChanged = true;	// it may change bytes: snapshot the overlay itself
 						PrivateInstance.unlighten(o.program);
 						yield withOverlay(o,
-							s.scripts.runOverlayScript(c, src, req, p.project, o.program, m));
+							s.scripts.runOverlayScript(c, src, run, p.project, o.program, m));
 					}
 					case "rename" -> applyOverlay(o, batch != null ? batch : ops(req, "rename"));
 					case "comment" -> applyOverlay(o, batch != null ? batch : ops(req, "comment"));

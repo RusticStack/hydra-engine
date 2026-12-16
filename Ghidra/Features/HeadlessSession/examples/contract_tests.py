@@ -439,7 +439,7 @@ def gs_capability_order():
             "cancelWait", "forkReport", "format", "backup", "upgradeGate", "scriptIsolation",
             "scriptSha256", "attemptedChanges", "health", "identity", "seal",
             "forkAtomic", "admission", "trace",   # admission: E9, amendment A35; trace: WS-C
-            "createProject"]                       # createProject: 8.22
+            "createProject", "query"]              # createProject: 8.22; query: 8.23
 
 
 def self_test(c, *flags, engine=None):
