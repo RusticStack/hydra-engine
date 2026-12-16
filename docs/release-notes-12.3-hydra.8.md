@@ -12,6 +12,8 @@ Rule (as in the earlier notes): a claim appears only with the run that produced 
 - **`create_project`** (capability `createProject`): creates an empty project without opening it (PROTOCOL-3.md 8.22).
 - **`maxQuick`** defaults to `max(8, CPUs)`, not the CPU count. The lane also bounds the waiters on one lock, so on 4 CPUs the
   fourth client that opened a program at the same moment was refused `busy`. A configured value is unchanged.
+- **`waits.foreignBlocked`** no longer records a reader that has just got the lock as blocking the next reader. Only the counter was
+  wrong, no request waited longer.
 - **`HYDRA_*` variables** reach a daemon started through WMI or a scheduled task. This is the open investigation named in the
   notes of 12.3-hydra.7.
 
@@ -26,14 +28,14 @@ also fail on the released 12.3-hydra.7, three of them once its JVM is limited to
 
 | Test | Cause | Fix |
 |---|---|---|
-| `first_open_attribution` | the `maxQuick` default above | engine |
+| `first_open_attribution` | the `maxQuick` default above; in a later run the `foreignBlocked` counter above | engine, both |
 | `chaos_oracle` | seven readers behind one refresh, over the same cap | the test sets the lane it needs |
 | `per_key_cap_conserving` | the bound on concurrent scripts (2 on a small host) starts further ones 2 s late | the test turns it off |
 | `promote_marker` | the second attempt looked at the wrong program | test |
 
 **Run locally** (Windows 11, JVM limited to 4 CPUs): `chaos_oracle` passed 9 of 10 runs; the other served 166 reads where the test
-asks for more than 200, on a loaded machine. In an earlier run, before the test's change, it once counted one wait of a reader as
-blocked by another client (`foreignBlocked` 1). That was not seen again and its cause is not known.
+asks for more than 200, on a loaded machine. `first_open_attribution`, with 40 ms between the two steps of the counter that raced,
+failed 3 of 3 runs before the fix and passed 6 of 6 with it.
 
 **The variables**: `cpu_profile_override`, `cpu_profile_identical`, `cap_default` and `spill`, which failed on 12.3-hydra.7, pass
 with the change on the machine where they failed.
