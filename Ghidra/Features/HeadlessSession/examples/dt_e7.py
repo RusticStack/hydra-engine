@@ -443,7 +443,7 @@ def t_kill_by_hand(c):
         try:
             R.wait(rid)
         except c.gs.SessionError as e:
-            dt.check(e.code == "failed" and e.details.get("reason") == "worker_died", f"{e.code} {e.details}")
+            dt.check(e.code == "failed" and e.details.get("reason") == "worker_died", f"{e.code}: {e}; {e.details}")
         else:
             raise dt.Fail("a worker killed by hand did not fail its request")
         w = workers(I)
