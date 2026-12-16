@@ -396,8 +396,10 @@ def preflight_fields(c):
 def t_per_key_cap_conserving(c):
     """maxQuick 4 and cap 1: keys A and B each run one request (8 s) and queue another (1 s); C and D
     fill the other two slots for 3 s. When C and D end, A's and B's queued requests run although
-    their keys are at the cap: no slot idles."""
-    d = c.daemon("e3a-cons", maxQuick=4, engine={"maxRunningPerKey": 1})
+    their keys are at the cap: no slot idles. The bound on scripts that run at once is off: it is 2 on a
+    host with few CPUs and starts each script over it 2 s late, which is not the cap under test."""
+    d = c.daemon("e3a-cons", maxQuick=4, engine={"maxRunningPerKey": 1},
+                 vmargs=["-Dhydra.script.maxConcurrent=0"])
     with c.connect(d, "agents", "e3a", 3) as X:
         warm(c, X)
         views = {k: X.labelled(client="agent-" + k, harness="e3a") for k in "abcd"}
