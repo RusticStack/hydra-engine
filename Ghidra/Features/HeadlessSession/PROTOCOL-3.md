@@ -921,7 +921,7 @@ is not touched:
 
 | Lane | Commands | Slots (config) |
 |---|---|---|
-| `quick` | `list`, `functions`, `decompile`, `rename`, `comment`, `open_program`, `switch`, `open_project`, `create_project` (8.22); **`script` and `query` (8.23) only with `lane:"quick"` and a bounded `timeout`**; `health`, `ping`, `status`, `cancel` need none | `maxQuick` (CPU count) |
+| `quick` | `list`, `functions`, `decompile`, `rename`, `comment`, `open_program`, `switch`, `open_project`, `create_project` (8.22); **`script` and `query` (8.23) only with `lane:"quick"` and a bounded `timeout`**; `health`, `ping`, `status`, `cancel` need none | `maxQuick` (`max(8, CPUs)`; until 12.3-hydra.7 the CPU count) |
 | `long` | `analyze`, `import`, `script` (default) | `maxLong` (revision 6, D40: `max(8, CPUs)`; rev5 CPUs/4, at least 2) |
 | `maint` (new) | `fork_project`, `refresh`, `reopen`, `promote_overlay`, `save`, **for a v3 connection**; a v2 connection keeps them in `long` | `maintSlots` (revision 6: 4; rev5 2) |
 

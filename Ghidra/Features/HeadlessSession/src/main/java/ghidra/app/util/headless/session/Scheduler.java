@@ -77,6 +77,16 @@ final class Scheduler {
 	}
 
 	/**
+	 * The quick lane's default is {@code max(8, CPUs)} too. A slot is request concurrency, not CPU
+	 * work (the decompiler gate has its own permits), and the lane bounds how many requests may wait
+	 * on one lock ({@link Waits#cap(int)}): with 4 slots for 4 CPUs the fourth client that opened a
+	 * program at the same moment was refused {@code busy}.
+	 */
+	static int defaultQuickSlots(int cpus) {
+		return Math.max(8, cpus);
+	}
+
+	/**
 	 * Reads every lane setting once, so that a value that is not an integer is a usage error at
 	 * start-up ({@link IllegalArgumentException} naming the key) and not a failure later.
 	 */

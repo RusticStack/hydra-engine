@@ -22,6 +22,10 @@ script built into the engine, through the same path as `script` (modes, locks, l
 It is the script `RusticQuery.java` of Hydralysis, which no longer has to ship Java for the engine to
 compile. Advertised as the capability `query` (version 1), any protocol (PROTOCOL-3.md 3.4 and 8.23).
 
+The default of `maxQuick` is now `max(8, CPUs)`, as `maxLong` already was; it was the CPU count. The lane also bounds
+how many requests may wait on one program, so on a 4-CPU host the fourth agent that opened a program at the same moment
+was refused `busy` where a larger host queued it. A configured `maxQuick` is unchanged.
+
 `env_to_carry` now carries the launcher's `HYDRA_*` variables onto the command line of the
 environment-free daemon routes (WMI `Win32_Process.Create`, one-shot scheduled task), next to the
 JVM option variables it already carried; the spawn helpers' own channels

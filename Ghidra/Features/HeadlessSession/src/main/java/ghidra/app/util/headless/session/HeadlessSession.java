@@ -79,7 +79,7 @@ public class HeadlessSession implements GhidraLaunchable {
 		                lock in -stateDir, named by -instance (default "default")
 		  -idleTimeout  without stdio: exit after this many seconds without clients (0: never)
 		  -keepWarm     keep an unused read-only program or project open this long (default 3600)
-		  -maxQuick     concurrent quick requests (default: CPU count)
+		  -maxQuick     concurrent quick requests (default: max(8, CPUs))
 		  -maxLong      concurrent long requests: analyze, import, script (and save, fork_project,
 		                refresh, reopen, promote_overlay on a protocol 2 connection)
 		                (default: max(8, CPUs); -set maxLong=<n> does the same)
@@ -177,14 +177,14 @@ public class HeadlessSession implements GhidraLaunchable {
 		DeferredInit.add("script bundles",
 			() -> GhidraScriptUtil.acquireBundleHostReference().add(scriptDirs, true, true));
 
-		// the lanes are sized as before (the JVM's processor count), never below the CPUs the OS
-		// grants the process. Lane slots are request concurrency (most of a quick request waits on
+		// the lanes are sized from the JVM's processor count, never below the CPUs the OS grants the
+		// process, and never below 8. Lane slots are request concurrency (most of a quick request waits on
 		// locks, the decompiler process or the disk), not CPU work: fewer slots than before refused
 		// readers busy that the old size served (lock waiter cap, chaos_oracle on a host whose
 		// affinity grants 16 of 24 CPUs). The CPU-bound pools use the granted CPUs (HydraCpu).
 		int cpus = Math.max(HydraCpu.grantedCpus(), Runtime.getRuntime().availableProcessors());
 		Msg.info(HeadlessSession.class, "cpu: " + HydraCpu.report());
-		int maxQuick = o.maxQuick > 0 ? o.maxQuick : cpus;
+		int maxQuick = o.maxQuick > 0 ? o.maxQuick : Scheduler.defaultQuickSlots(cpus);
 		// the long default is max(8, CPUs) (D40; it was a quarter of the CPUs, at least 2, and a
 		// 7th client's tiny script, save and fork waited 10 s behind six long ones)
 		int maxLong = o.maxLong > 0 ? o.maxLong
@@ -1887,9 +1887,10 @@ public class HeadlessSession implements GhidraLaunchable {
 				"protocol 2 never sees a note", notes && longHint.note() == null &&
 					absent.note() == null && v2hint.note() == null &&
 					v2hint.lane() == Scheduler.Lane.LONG);
-			check("the long default is max(8, CPUs) and the caps are quick max(1, n/2), long " +
+			check("the quick and long defaults are max(8, CPUs) and the caps are quick max(1, n/2), long " +
 				"max(1, n-1), maint 1",
-				Scheduler.defaultLongSlots(2) == 8 && Scheduler.defaultLongSlots(24) == 24 &&
+				Scheduler.defaultQuickSlots(4) == 8 && Scheduler.defaultQuickSlots(24) == 24 &&
+					Scheduler.defaultLongSlots(2) == 8 && Scheduler.defaultLongSlots(24) == 24 &&
 					Scheduler.defaultCap(Scheduler.Lane.QUICK, 24) == 12 &&
 					Scheduler.defaultCap(Scheduler.Lane.LONG, 8) == 7 &&
 					Scheduler.defaultCap(Scheduler.Lane.LONG, 1) == 1 &&
