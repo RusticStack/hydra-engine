@@ -26,6 +26,10 @@ The default of `maxQuick` is now `max(8, CPUs)`, as `maxLong` already was; it wa
 how many requests may wait on one program, so on a 4-CPU host the fourth agent that opened a program at the same moment
 was refused `busy` where a larger host queued it. A configured `maxQuick` is unchanged.
 
+`waits.foreignBlocked` no longer counts a reader that other readers overtook: the holders were read after the lock was found
+busy, so when the exclusive holder released it in between, a reader that had just got the lock was recorded as blocking the next.
+Only the counter was wrong, no request waited longer.
+
 `env_to_carry` now carries the launcher's `HYDRA_*` variables onto the command line of the
 environment-free daemon routes (WMI `Win32_Process.Create`, one-shot scheduled task), next to the
 JVM option variables it already carried; the spawn helpers' own channels

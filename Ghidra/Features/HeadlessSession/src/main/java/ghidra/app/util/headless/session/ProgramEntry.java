@@ -114,7 +114,19 @@ final class ProgramEntry implements Decompilers, DecompilerGate.Pool {
 	final String path;
 	/** {@code <project id>:<path>}: unique across the session's projects. */
 	final String key;
-	final ReentrantReadWriteLock lock = new ReentrantReadWriteLock(true);
+	final ProgramLock lock = new ProgramLock();
+
+	/** The fair lock of a program, which can say whether an exclusive request waits in its queue. */
+	static final class ProgramLock extends ReentrantReadWriteLock {
+		ProgramLock() {
+			super(true);
+		}
+
+		boolean exclusiveQueued() {
+			return !getQueuedWriterThreads().isEmpty();
+		}
+	}
+
 	/** When the last request on it finished, for warm retention. */
 	volatile long lastUsed = System.currentTimeMillis();
 
@@ -220,8 +232,9 @@ final class ProgramEntry implements Decompilers, DecompilerGate.Pool {
 		final Caller.Identity who;
 		/**
 		 * True when this is an {@code open_program} that took the lock while the program was not
-		 * open yet: the first open, or a join that found nothing to join. For the whole hold,
-		 * also after the opener has set the program object and while it builds its reply.
+		 * open yet (the first open, or a join that found nothing to join), or that only reads. For
+		 * the whole hold, also after the opener has set the program object and while it builds its
+		 * reply.
 		 */
 		final boolean opening;
 		final String thread = Thread.currentThread().getName();
@@ -360,12 +373,19 @@ final class ProgramEntry implements Decompilers, DecompilerGate.Pool {
 	 * ({@link Waits#HELD_BY_NONE}, {@link Waits#HELD_BY_OTHER}, {@link Waits#HELD_BY_OPENER}). The
 	 * wait of a second client for the request that is opening this very program is kept apart: it
 	 * is one open per program, not a lock another client could have held back.
+	 *
+	 * <p>The holders are read after the lock was found contended, so they may be others than the one
+	 * it was contended by: the exclusive holder has released it and readers that queued before this
+	 * one have it. Those do not hold a shared request up, unless an exclusive one waits in between.
 	 */
-	int heldBy(Client waiter) {
+	int heldBy(Client waiter, boolean exclusive) {
 		int result = Waits.HELD_BY_NONE;
 		for (Hold h : holds.values()) {
 			if (h.client == waiter) {
 				continue;
+			}
+			if (!exclusive && !h.exclusive && !lock.exclusiveQueued()) {
+				continue; // readers do not block each other
 			}
 			if (h.opening) {
 				result = Math.max(result, Waits.HELD_BY_OPENER);
@@ -391,8 +411,9 @@ final class ProgramEntry implements Decompilers, DecompilerGate.Pool {
 	 * this program's single-flight open from the start. That is a read-only {@code open_program} on
 	 * the exclusive path: it opens the program, switches it to its upgrade cache copy (the program
 	 * object is released and opened again inside a hold that began while the program was open) or
-	 * finds it opened by the request it waited for. Whoever waits behind such a hold waits for the
-	 * open of the program, not for a lock another client held back.
+	 * finds it opened by the request it waited for. It is also the shared hold of a read-only join,
+	 * which an exclusive request of the same open may wait for. Whoever waits behind such a hold
+	 * waits for the open of the program, not for a lock another client held back.
 	 */
 	Lock acquire(boolean exclusive, long waitMs, Client c, String cmd, boolean opening) {
 		// a dead client's request still holds the lock and ignores cancel: tell at once (3.5)
@@ -409,7 +430,8 @@ final class ProgramEntry implements Decompilers, DecompilerGate.Pool {
 			!lock.isWriteLockedByCurrentThread()) {
 			throw analyzingBusy(an);
 		}
-		Waits.Outcome got = Waits.lock(lock, exclusive, waitMs, waiters, this::heldBy);
+		Waits.Outcome got = Waits.lock(lock, exclusive, waitMs, waiters,
+			waiter -> heldBy(waiter, exclusive));
 		Lock l = exclusive ? lock.writeLock() : lock.readLock();
 		if (got != Waits.Outcome.GOT) {
 			Analysis late = analysis;
