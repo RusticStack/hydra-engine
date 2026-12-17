@@ -36,6 +36,7 @@ import json
 import re
 import sys
 import threading
+import time
 
 import daemon_tests as dt
 
@@ -330,10 +331,20 @@ def t_rename_race(c):
         rx = re.compile(r"ft_r(\d+)$")
 
         def writer():
+            # 60 renames can take under 0.1 s, less than a busy machine may need to start the pagers: go on
+            # until enough listings ran beside them
             try:
-                for i in range(1, 61):
-                    w.call("rename", address=x, name=f"ft_r{i}")
+                i, end = 1, time.monotonic() + 60
+                while i <= 60 or (seen[0] <= 20 and time.monotonic() < end):
+                    try:
+                        w.call("rename", address=x, name=f"ft_r{i}")
+                    except c.gs.SessionError as e:
+                        if e.code != "busy" or time.monotonic() >= end:
+                            raise
+                        time.sleep(0.01)    # the wait queue is full: a legal reply, as for the pagers
+                        continue
                     acked[0] = i
+                    i += 1
             finally:
                 stop.set()
 
@@ -365,11 +376,11 @@ def t_rename_race(c):
         for t in ts:
             t.join(600)
         st = _stats(w)
-        dt.check(acked[0] == 60, f"the writer stopped after {acked[0]} renames")
+        dt.check(acked[0] >= 60, f"the writer stopped after {acked[0]} renames")
         dt.check(not errors, f"a pager failed: {errors[:3]}")
         dt.check(not bad, f"{len(bad)} listings showed a name older than an acknowledged rename: {bad[:5]}")
         dt.check(seen[0] > 20, f"only {seen[0]} listings ran during the renames")
-        return f"60 renames, {seen[0]} concurrent listings ({busy[0]} busy retries): none stale; {st}"
+        return f"{acked[0]} renames, {seen[0]} concurrent listings ({busy[0]} busy retries): none stale; {st}"
     finally:
         e9.close_all(w)
         e9.stop(d)
