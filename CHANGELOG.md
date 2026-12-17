@@ -11,7 +11,7 @@ example `12.3-hydra.1`); its tag is `v` and the version. Releases are on
 
 ## 12.3-hydra.8
 
-Released 2026-12-16. Based on upstream Ghidra `master` (12.3 DEV) at
+Released 2026-12-17. Based on upstream Ghidra `master` (12.3 DEV) at
 commit `89a3e1f6f0cf3749f0e894f9dd4cce771955dde7`, the same as 12.3-hydra.7: this release has no upstream sync.
 
 For integrators: two new commands, `query` and `create_project`, replace scripts that a client had to ship as Java; a small host

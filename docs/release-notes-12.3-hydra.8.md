@@ -1,6 +1,6 @@
 # Hydra Engine 12.3-hydra.8: release notes
 
-Released 2026-12-16. Based on upstream Ghidra `master` (12.3 DEV) at commit `89a3e1f6f0cf3749f0e894f9dd4cce771955dde7`, the
+Released 2026-12-17. Based on upstream Ghidra `master` (12.3 DEV) at commit `89a3e1f6f0cf3749f0e894f9dd4cce771955dde7`, the
 same as 12.3-hydra.7. `master` was not synced again for this release.
 
 Rule (as in the earlier notes): a claim appears only with the run that produced it.
