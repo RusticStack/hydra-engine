@@ -465,6 +465,17 @@ def _load(ss, fns, ref, seconds, results, lock):
     return ts
 
 
+def _loaded_decompilers(pid):
+    """The decompilers 3 s into a 7 s load, at least 4. A 4-CPU machine has exactly 4 then, so one that is
+    only just starting gets up to 2 s more."""
+    time.sleep(3.0)
+    end = time.monotonic() + 2.0
+    while len(pids := decompiler_pids(pid)) < 4 and time.monotonic() < end:
+        time.sleep(0.05)
+    dt.check(len(pids) >= 4, f"under load only {len(pids)} decompilers exist")
+    return pids
+
+
 def t_decompiler_faults(c):
     windows_only()
     ch = chaos()
@@ -501,9 +512,7 @@ def t_decompiler_faults(c):
         #     other request returns the reference text
         results, lock = [], threading.Lock()
         ts = _load(ss, fns, ref, 7, results, lock)
-        time.sleep(3.0)
-        victims = decompiler_pids(pid)
-        dt.check(len(victims) >= 4, f"under load only {len(victims)} decompilers exist")
+        victims = _loaded_decompilers(pid)
         k = ch.terminate(victims[len(victims) // 2], 10)
         dt.check(k.get("terminated"), f"kill -9 of a decompiler: {k}")
         for t in ts:
@@ -520,9 +529,7 @@ def t_decompiler_faults(c):
         #     dies), at most as many as were killed; nothing else fails or differs
         results, lock = [], threading.Lock()
         ts = _load(ss, fns, ref, 7, results, lock)
-        time.sleep(3.0)
-        victims = decompiler_pids(pid)
-        dt.check(len(victims) >= 4, f"under load only {len(victims)} decompilers exist")
+        victims = _loaded_decompilers(pid)
         for p in victims:
             ch.terminate(p, 10)
         for t in ts:
