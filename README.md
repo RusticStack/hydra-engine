@@ -70,7 +70,7 @@ promise](#platform-and-limits) is spelled out below.
   `writable` when you want to change it.
 - **Two lanes under load.** Native commands (decompile, functions, list) stay in the quick lane
   while imports and analyses run in the long lane. Scripts run in the long lane, so questions
-  asked through scripts, as Hydralysis does, share it, and a full long lane delays them (measured
+  asked through scripts share it, and a full long lane delays them (measured
   up to about 8 s). Readers of the program being analysed wait for its lock. Waiting requests are
   admitted round-robin by connection, and while another connection waits a per-connection cap limits
   how many slots one connection runs (`maxRunningPerKey`, module README, "Engine settings").
@@ -158,7 +158,7 @@ Several at once (same machine; the module README has the method):
 - **The quick lane protects native commands, not scripts.** `decompile`, `functions`, `list`,
   `open_program` and the like take a quick slot; `analyze`, `import`, `script`, `save` and
   `fork_project` take a long slot (`max(8, CPUs)` slots by default since hydra.4; a quarter of the CPUs, at least two, before). A client that sends its
-  reads as `script` requests, as Hydralysis does today, shares those slots with imports and
+  reads as `script` requests shares those slots with imports and
   analysis. Measured on 12.3-hydra.3 with two 8 s scripts holding a two-slot long lane: ten
   short scripts that asked for the quick lane all succeeded but took 8.05 to 8.27 s each, and
   `save` and `fork_project` answered `busy` after their 5 s wait. Since hydra.4, a client on
@@ -201,7 +201,7 @@ says "not measured" it was not. Evidence: `docs/release-notes-12.3-hydra.6.md`.
 | Minimum (stated, not a measured floor) | Windows x64 on NTFS, JDK 25, Python 3.13 or later, a trace volume with free space above `diskReserve` (default 5,120 MB) plus 16 MB per new session. | These are what the engine enforces or documents. No machine smaller than the reference was run; a run limited to 4 logical CPUs on the reference machine is the smallest that was (below). |
 | Reference (all recorded runs) | Intel Core i7-13700KF (8 P-cores with SMT and 8 E-cores, 24 logical processors), 47.79 GiB RAM (4 DIMMs, 3000 MT/s), NVMe system and project volumes, NTFS on C:, D: and E:, Windows 11 Pro 10.0.26300, power plan Balanced, JDK Temurin 25.0.5+8, Python 3.15.2, Rust 1.99.1; daemon heap maximum 11,264 MB; CPU profile `generic` and `auto`. | The machine was shared with other work while the runs went (system busy cores 4.3 to 8.8 during the multi-project runs); the load is recorded per run. |
 | Recommended | The reference configuration, for 16 simultaneous agents on three game programs with a live capture and two analysis agents reading it: the run peaked at 1.9 to 2.8 GB committed for the whole process tree and used 5 to 9 busy cores. Size memory above that for your programs. | Measured headroom on the reference machine; not a tested hardware floor. |
-| Optional capability | Kernel ETW capture needs an elevated process (`hydra-etw`). In-process hooks need Frida. Symbolization needs the program open in the daemon. Without them that source is not available; this lane did not test those refusals. | Capture is a Hydralysis feature; its overhead numbers are in Hydralysis `docs/trace-overhead.md`, not in this table. |
+| Optional capability | Kernel ETW capture needs an elevated process (`hydra-etw`). In-process hooks need Frida. Symbolization needs the program open in the daemon. Without them that source is not available; this lane did not test those refusals. | Capture is a Hydralysis feature; its overhead is not in this table. |
 
 Support matrix: Windows 11 x64 on NTFS is the supported and tested platform. ReFS was not run for the trace.
 Linux and macOS are not claimed. Headless only.
@@ -243,7 +243,7 @@ daemon (`maintSlots`, `maxLong`, `cleanupGraceS` and the others) are in the modu
 ## Works best with Hydralysis
 
 [Hydralysis](https://github.com/RusticStack/Hydralysis) is the reverse-engineering toolkit made for
-Hydra Engine: twenty tools for programs you own, as one CLI and one MCP server. Register it in each
+Hydra Engine: 22 tools for programs you own, as one CLI and one MCP server in a single executable. Register it in each
 of your harnesses (Claude Code, Codex, OpenCode, QoderCLI or any MCP client) and they all get the
 same tools on one warm engine. It prepares a binary once, as a durable job; answers bounded
 decompiles and references in milliseconds; finds and checks hook sites by signature and prologue;
@@ -253,14 +253,9 @@ fetches the pinned Hydra Engine release and a JDK, so setting up Hydralysis sets
 Hydra Engine stays a generic Ghidra front end that any client can use directly; Hydralysis is the
 quickest way to put it to work.
 
-> **Status.** Hydralysis is the new name of RusticRE (twenty tools). The
-> `RusticStack/Hydralysis` repository is renamed and release 0.7.0 pins 12.3-hydra.5. While the
-> repository is private the links and commands below need access to it; Hydra Engine works on
-> its own either way, as described above and in the module README.
-
 ## Quick start
 
-You need a JDK 25 and Python 3.13 or later.
+You need a JDK 25, and Python 3.13 or later for the Python client. Hydralysis needs neither: it installs the JDK itself.
 
 **With your AI.** Paste this into Claude
 Code, Codex, OpenCode or Qoder. It installs
@@ -276,8 +271,8 @@ has `hydra-engine-<version>-win_x86_64.zip`, the client alone as `hydra-client-<
 and a `SHA256SUMS`. Unzip the engine anywhere; it holds the install, `ghidra_12.3_DEV\`:
 
 ```powershell
-Get-FileHash hydra-engine-12.3-hydra.5-win_x86_64.zip     # compare with SHA256SUMS
-Expand-Archive hydra-engine-12.3-hydra.5-win_x86_64.zip C:\tools
+Get-FileHash hydra-engine-12.3-hydra.8-win_x86_64.zip     # compare with SHA256SUMS
+Expand-Archive hydra-engine-12.3-hydra.8-win_x86_64.zip C:\tools
 $G = "C:\tools\ghidra_12.3_DEV"
 python $G\Ghidra\Features\HeadlessSession\support\ghidra_session.py ensure   # the daemon
 & $G\support\analyzeHeadless.bat C:\re MyProject -import target.exe          # stock headless
@@ -345,14 +340,11 @@ with gs.connect(client="my-tool", harness="claude-code") as s:   # joins the dae
   they expose, and a per-request `client`/`harness` label for each agent they serve. The session
   is a generic Ghidra front end; the tools belong to the client.
 
-**Through Hydralysis** (private, no release yet; renamed from RusticRE). By hand, from a checkout of
-[Hydralysis](https://github.com/RusticStack/Hydralysis) (Python 3.13 or later), with
-`HYDRALYSIS_ROOT` set to a directory for its engine, prepared projects, evidence and logs:
+**Through Hydralysis.** Download `hydralysis.exe` from its
+[latest release](https://github.com/RusticStack/Hydralysis/releases/latest) (Windows x64) and install the engine:
 
 ```bash
-uv venv .venv
-.venv/Scripts/python.exe -m pip install -e .
-.venv/Scripts/hydralysis.exe backend install    # the pinned Hydra Engine release and a JDK, as a job
+hydralysis backend install    # the pinned Hydra Engine release and a JDK, as a job
 ```
 
 Then register it in any harness that reads the common `mcpServers` shape, and restart the harness:
@@ -361,9 +353,8 @@ Then register it in any harness that reads the common `mcpServers` shape, and re
 {
   "mcpServers": {
     "hydralysis": {
-      "command": "/path/to/Hydralysis/.venv/Scripts/hydralysis.exe",
-      "args": ["mcp"],
-      "env": { "HYDRALYSIS_ROOT": "/path/to/hydralysis-data" }
+      "command": "C:/path/to/hydralysis.exe",
+      "args": ["mcp"]
     }
   }
 }
