@@ -5418,6 +5418,7 @@ wrong for the merged code: `5e5f95cb37` adds one line to `S/Session.java`, the r
 `examples/test-map.json` (A41). No new capability name: `scriptIsolation` goes from version 1 to 2. The worker settings
 `maxWorkers` (8), `workerHeapMb` (1024) and `workerGraceMs` (500) are `Settings` keys and are **not** in `hello.limits`; the
 refusals are `busy` `reason:"worker_capacity"` and the errors carry `reason` `worker_heap`, `worker_died` or `source_changed`.
+A worker that reported a failure and then ended with an exit code other than 0 is `worker_died`, its report in `details.lastFailure`.
 Depends on: E3a, E3b, E4 (it edits `ScriptCommands.java` after E4), E5 (the `Health` contributor list), E9 (the process job
 and the budgets) and SP10. Parallel with: Z13b, Z15 (E6 and R1 run after it).
 Surface: `isolation:"worker"`; the refusal `conflict` with `details.reason:"unsaved"`; the worker count in `health`.

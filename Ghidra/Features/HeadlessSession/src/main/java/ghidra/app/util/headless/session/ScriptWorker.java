@@ -405,8 +405,8 @@ public final class ScriptWorker implements GhidraLaunchable {
 	}
 
 	/** Parent-side result of one run. */
-	record Outcome(JsonObject result, String output, boolean outputDropped, boolean killed,
-			Integer exitCode, String stderrTail, long totalMs, long startMs, Long startCpuMs,
+	record Outcome(JsonObject result, JsonObject lastFailure, String output, boolean outputDropped,
+			boolean killed, Integer exitCode, String stderrTail, long totalMs, long startMs, Long startCpuMs,
 			JsonObject marks, long pid) {
 	}
 
@@ -545,6 +545,7 @@ public final class ScriptWorker implements GhidraLaunchable {
 		private final StringBuilder out = new StringBuilder();
 		private boolean dropped;
 		private volatile JsonObject result;
+		private JsonObject lastFailure;
 		private volatile JsonObject startMarks;
 		private volatile long startMs = -1;
 		private volatile long startCpuMs = -1;
@@ -681,6 +682,7 @@ public final class ScriptWorker implements GhidraLaunchable {
 			catch (InterruptedException e) {
 				Thread.currentThread().interrupt();
 			}
+			boolean bySelf = exited;
 			if (!exited) {
 				destroyTree();
 				try {
@@ -704,6 +706,15 @@ public final class ScriptWorker implements GhidraLaunchable {
 			}
 			exitCode = exited ? p.exitValue() : null;
 			totalMs = (System.nanoTime() - t0) / 1_000_000;
+			JsonObject failure = result == null ? null : Json.obj(result, "failure");
+			if (failure != null && bySelf && exitCode != 0) {
+				// A worker that reports a failure then exits with 0. One that is being terminated can
+				// still get a failure out: Windows refuses it new threads before its running ones
+				// stop, which surfaces as "unable to create native thread". The exit code says what
+				// happened; the failure is kept as a detail.
+				lastFailure = failure;
+				result = null;
+			}
 			if (result == null && !killed) {
 				DIED.incrementAndGet();
 			}
@@ -744,7 +755,7 @@ public final class ScriptWorker implements GhidraLaunchable {
 				summary.add("mem", res.get("mem"));
 			}
 			last = summary;
-			return new Outcome(res, text, drop, wasKilled, exitCode, err, totalMs,
+			return new Outcome(res, lastFailure, text, drop, wasKilled, exitCode, err, totalMs,
 				Math.max(0, startMs), startCpuMs < 0 ? null : startCpuMs, marks, pid);
 		}
 	}

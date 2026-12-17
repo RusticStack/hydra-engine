@@ -9,6 +9,18 @@ example `12.3-hydra.1`); its tag is `v` and the version. Releases are on
 
 ## Unreleased
 
+## 12.3-hydra.8
+
+Released 2026-12-17. Based on upstream Ghidra `master` (12.3 DEV) at
+commit `89a3e1f6f0cf3749f0e894f9dd4cce771955dde7`, the same as 12.3-hydra.7: this release has no upstream sync.
+
+For integrators: two new commands, `query` and `create_project`, replace scripts that a client had to ship as Java; a small host
+admits more simultaneous requests by default; `HYDRA_*` variables reach a daemon started from inside a job object.
+
+Compatibility: protocol 3 (2 still served), `minClient` 1.0.0, `CLIENT_VERSION` 1.1.0 and the project formats are those of
+12.3-hydra.7, so a project saved by either opens in the other. Built and tested on Windows x64 only. Both commands are
+additions: ask for the capabilities `query` and `createProject`, an older engine answers `unknown_command`.
+
 New command `create_project` (`directory`, `name`): creates an empty, non-shared project
 `<directory>/<name>.gpr`, making the directory when needed, without opening it, and answers
 `{created, path, directory, name, directoryCreated}`. An existing `.gpr` or `.rep` of that name is
@@ -29,6 +41,10 @@ was refused `busy` where a larger host queued it. A configured `maxQuick` is unc
 `waits.foreignBlocked` no longer counts a reader that other readers overtook: the holders were read after the lock was found
 busy, so when the exclusive holder released it in between, a reader that had just got the lock was recorded as blocking the next.
 Only the counter was wrong, no request waited longer.
+
+A script worker that is terminated from outside while it starts could still report a failure of its own before it ended
+(`OutOfMemoryError: unable to create native thread`), and the request then failed as `script failed`. A failure from a worker
+that ends with an exit code other than 0 is now `worker_died`, with what the worker reported in `details.lastFailure`.
 
 `env_to_carry` now carries the launcher's `HYDRA_*` variables onto the command line of the
 environment-free daemon routes (WMI `Win32_Process.Create`, one-shot scheduled task), next to the
