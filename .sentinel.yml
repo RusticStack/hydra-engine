@@ -59,6 +59,19 @@ jobs:
         run: |
           $env:PATH = "C:\rust\rustup\toolchains\1.99.1-x86_64-pc-windows-msvc\bin;C:\python313\Scripts;$env:PATH"
           ./gradlew.bat buildHeadless --parallel "-PheadlessInstallDir=$env:GHIDRA_INSTALL"
+      # The engine refuses imports, forks and traces with less than 5 GiB free. What the build leaves behind
+      # takes that space, and the suites use only the installed engine.
+      - id: space
+        run: |
+          "free before: {0:N1} GB" -f ((Get-PSDrive C).Free / 1GB)
+          ./gradlew.bat --stop
+          foreach ($d in 'Ghidra/Features/HeadlessSession/build/rust-target', 'Ghidra/Features/Decompiler/rust/build/cargo', 'Ghidra/Features/Decompiler/build', 'Ghidra/Framework/HydraNative/build', "$HOME/.gradle") {
+            if (Test-Path $d) {
+              "{0}: {1:N1} GB" -f $d, ((Get-ChildItem -Recurse -Force -File $d | Measure-Object Length -Sum).Sum / 1GB)
+              Remove-Item -Recurse -Force $d -ErrorAction Continue
+            }
+          }
+          "free after: {0:N1} GB" -f ((Get-PSDrive C).Free / 1GB)
       - id: smoke
         shell: bash
         run: |
