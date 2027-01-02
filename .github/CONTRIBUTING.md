@@ -130,7 +130,7 @@ python Ghidra/Features/HeadlessSession/examples/daemon_tests.py \
 checks the daemon (two harnesses starting it at once, several projects, a killed client, a
 killed daemon, fair scheduling, cancel, idle shutdown, warm programs, stdio). Both print one line
 per step and exit non-zero on the first failure. CI runs both on Windows
-(`.github/workflows/ci.yml`).
+(`.sentinel.yml`).
 
 Ghidra's own unit and integration tests run as upstream describes (`./gradlew unitTestReport`
 and so on); they need the full build.
@@ -225,7 +225,7 @@ Every file in this table, and any other upstream file we change, is listed in `N
 (Apache-2.0 section 4(b)); update it in the same commit.
 
 Files we only add (`gradle/hydra/`, `.github/CONTRIBUTING.md`, `.github/SECURITY.md`,
-`.github/workflows/ci.yml`, `.github/workflows/release.yml`, `.github/workflows/upstream-sync.yml`,
+`.sentinel.yml`, `.github/workflows/release.yml`, `.github/workflows/upstream-sync.yml`,
 `.github/hydra-touched-files.txt`, `.github/assets/`, `NOTICE-HYDRA`, `CHANGELOG.md`,
 `README-GHIDRA.md`, `Ghidra/Features/HeadlessSession/`) cannot conflict, unless upstream adds a
 file with the same path.
