@@ -72,12 +72,19 @@ jobs:
           Get-ChildItem build | Where-Object Name -ne 'dist' | Remove-Item -Recurse -Force
           Get-ChildItem build/dist | Where-Object Name -ne 'headless' | Remove-Item -Recurse -Force
           Remove-Item -Recurse -Force "$HOME/.gradle", C:/cache/cargo -ErrorAction Ignore
+          rustup toolchain uninstall 1.99.1
+          uv cache clean
+          foreach ($d in (Get-ChildItem -Directory -Force C:/workspace) + (Get-ChildItem -Directory -Force $HOME)) {
+            $size = (Get-ChildItem -Recurse -Force -File $d -ErrorAction Ignore | Measure-Object Length -Sum).Sum / 1GB
+            if ($size -gt 0.1) { "{0}: {1:N1} GB" -f $d, $size }
+          }
           "free after: {0:N1} GB" -f ((Get-PSDrive C).Free / 1GB)
       - id: smoke
         shell: bash
         run: |
           export PATH="/c/python313:$PATH"
           python Ghidra/Features/HeadlessSession/examples/session_smoke.py --ghidra "$GHIDRA_INSTALL" --work work/smoke --binary "$BIN_A" --binary "$BIN_B"
+          rm -rf work/smoke || true
       - id: daemon
         shell: bash
         run: |
