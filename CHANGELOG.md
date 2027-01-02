@@ -9,6 +9,9 @@ example `12.3-hydra.1`); its tag is `v` and the version. Releases are on
 
 ## Unreleased
 
+Fixed: starting the daemon again right after it was killed could fail with `PermissionError` on its log, when the
+daemon had been started through WMI or a scheduled task. The client now waits up to 10 seconds for the log.
+
 ## 12.3-hydra.8
 
 Released 2026-12-17. Based on upstream Ghidra `master` (12.3 DEV) at

@@ -2567,7 +2567,17 @@ class Daemon:
             if log.exists() and log.stat().st_size > 32 << 20:
                 os.replace(log, log.with_suffix(log.suffix + ".1"))
         self._log_offset = self._log_size()
-        with open(log, "ab") as lf:
+        # The cmd.exe wrapper of a WMI or task start holds the log and outlives a killed JVM for a moment.
+        end = time.monotonic() + 10
+        while True:
+            try:
+                lf = open(log, "ab")
+                break
+            except PermissionError:
+                if not IS_WINDOWS or time.monotonic() >= end:
+                    raise
+                time.sleep(0.05)
+        with lf:
             lf.write(f"\n==== ghidra_session {time.strftime('%Y-%m-%d %H:%M:%S')} {info}\n"
                      .encode())
         # The routes that carry no environment (WMI, task) get the few variables Ghidra reads on

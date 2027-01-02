@@ -1,0 +1,104 @@
+schema: 1
+on:
+  pull_request: {}
+  manual: true
+concurrency: { group: "${{ event.key }}", cancel_in_progress: true }
+paths: ["!**/*.md"]
+jobs:
+  # The headless build (gradle buildHeadless: no window modules, help or javadoc) and the session tests.
+  headless:
+    runs_on: { os: windows, labels: [egress] }
+    resources: { cpu: 4, memory: "12GiB", disk: "40GiB" }
+    timeout: 2h
+    # As far back as the commit that the local test record names.
+    checkout: { history: { depth: 500 } }
+    artifacts:
+      - { name: session-logs, paths: ["work/smoke/**/*.log", "work/daemon/**/*.log", "work/contract/**/*.log"], when: failure }
+    env:
+      CARGO_HOME: C:/cache/cargo
+      GHIDRA_INSTALL: C:/workspace/build/dist/headless
+      BIN_A: C:/Windows/System32/choice.exe
+      BIN_B: C:/Windows/System32/whoami.exe
+      BIN_DLL: C:/Windows/System32/version.dll
+    cache:
+      - name: dependencies-windows
+        key: "dependencies-windows-${{ hash_files('gradle/support/fetchDependencies.gradle') }}"
+        paths: [dependencies]
+    steps:
+      # The pinned toolchain's own cargo goes on PATH for the build, so no rustup work happens during it.
+      - id: toolchain
+        run: |
+          rustup toolchain install 1.99.1 --profile minimal --no-self-update
+          # The interpreter itself: python.exe of a virtual environment only starts another process, and the
+          # suites look at the processes that they start.
+          uv python install 3.13
+          New-Item -ItemType Junction -Path C:/python313 -Target (Split-Path (uv python find --managed-python --no-project 3.13)) | Out-Null
+      # The long suites ran locally on the commit named in .github/local-test-record.json. They (daemon_tests,
+      # contract_tests) are skipped when every change from that commit to this one is a document (*.md), a
+      # workflow or pipeline file (.github/, .sentinel.yml) or the record itself; any other change runs them.
+      - id: record
+        shell: bash
+        run: |
+          export PATH="/c/python313:$PATH"
+          rec=.github/local-test-record.json
+          skip=false
+          if [ -f "$rec" ]; then
+            tested=$(python -c "import json; print(json.load(open('$rec', encoding='utf-8'))['testedCommit'])" | tr -d '\r')
+            if git merge-base --is-ancestor "$tested" HEAD; then
+              other=$(git diff --name-only "$tested" HEAD | grep -v -E '\.md$|^\.github/|^\.sentinel\.yml$' | grep -v -x "$rec" || true)
+              if [ -z "$other" ]; then skip=true; else echo "changed since $tested, beyond documents:"; echo "$other"; fi
+            else
+              echo "$tested in $rec is not an ancestor of this commit, or further back than the checkout"
+            fi
+          fi
+          echo "Long suites covered by the local record: $skip"
+          mkdir -p C:/record
+          echo "$skip" > C:/record/local-tested
+      - id: fetch
+        run: |
+          $env:PATH = "C:\rust\rustup\toolchains\1.99.1-x86_64-pc-windows-msvc\bin;C:\python313;$env:PATH"
+          ./gradlew.bat -I gradle/support/fetchDependencies.gradle -DhideDownloadProgress -DnoEclipse
+      - id: build
+        run: |
+          $env:PATH = "C:\rust\rustup\toolchains\1.99.1-x86_64-pc-windows-msvc\bin;C:\python313;$env:PATH"
+          ./gradlew.bat buildHeadless --parallel "-PheadlessInstallDir=$env:GHIDRA_INSTALL"
+      # The engine refuses imports, forks and traces with less than 5 GiB free. What the build leaves behind
+      # takes that space, and the suites use only the installed engine.
+      - id: space
+        run: |
+          "free before: {0:N1} GB" -f ((Get-PSDrive C).Free / 1GB)
+          ./gradlew.bat --stop
+          git clean -xfdq Ghidra GPL GhidraBuild
+          Get-ChildItem build | Where-Object Name -ne 'dist' | Remove-Item -Recurse -Force
+          Get-ChildItem build/dist | Where-Object Name -ne 'headless' | Remove-Item -Recurse -Force
+          Remove-Item -Recurse -Force "$HOME/.gradle", C:/cache/cargo -ErrorAction Ignore
+          rustup toolchain uninstall 1.99.1
+          uv cache clean
+          foreach ($d in (Get-ChildItem -Directory -Force C:/workspace) + (Get-ChildItem -Directory -Force $HOME)) {
+            $size = (Get-ChildItem -Recurse -Force -File $d -ErrorAction Ignore | Measure-Object Length -Sum).Sum / 1GB
+            if ($size -gt 0.1) { "{0}: {1:N1} GB" -f $d, $size }
+          }
+          "free after: {0:N1} GB" -f ((Get-PSDrive C).Free / 1GB)
+      - id: smoke
+        shell: bash
+        run: |
+          export PATH="/c/python313:$PATH"
+          python Ghidra/Features/HeadlessSession/examples/session_smoke.py --ghidra "$GHIDRA_INSTALL" --work work/smoke --binary "$BIN_A" --binary "$BIN_B"
+          rm -rf work/smoke || true
+      - id: daemon
+        shell: bash
+        run: |
+          export PATH="/c/python313:$PATH"
+          if [ "$(cat C:/record/local-tested)" = true ]; then echo "covered by the local record"; exit 0; fi
+          python Ghidra/Features/HeadlessSession/examples/daemon_tests.py --ghidra "$GHIDRA_INSTALL" --work work/daemon --exe "$BIN_A" --dll "$BIN_DLL"
+      - id: contract
+        shell: bash
+        run: |
+          export PATH="/c/python313:$PATH"
+          if [ "$(cat C:/record/local-tested)" = true ]; then echo "covered by the local record"; exit 0; fi
+          python Ghidra/Features/HeadlessSession/examples/contract_tests.py --ghidra "$GHIDRA_INSTALL" --work work/contract
+      - id: client
+        shell: bash
+        run: |
+          export PATH="/c/python313:$PATH"
+          .github/scripts/package-client.sh 12.3-hydra.ci work/client

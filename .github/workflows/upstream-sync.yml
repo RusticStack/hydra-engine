@@ -116,7 +116,7 @@ jobs:
         with:
           python-version: '3.13'
 
-      # Same partial-toolchain hazard as ci.yml: pin 1.99.1 into a fresh RUSTUP_HOME so the two
+      # Same partial-toolchain hazard as in release.yml: pin 1.99.1 into a fresh RUSTUP_HOME so the two
       # parallel cargo tasks never race rustup.
       - name: Rust toolchain 1.99.1
         if: steps.up.outputs.count != '0'

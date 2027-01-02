@@ -20,7 +20,6 @@ Several agents work in it at the same time, on several projects (tested with up 
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-2A2A30?style=flat-square" alt="Apache-2.0 license"></a>
-  <a href="https://github.com/RusticStack/hydra-engine/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/RusticStack/hydra-engine/ci.yml?branch=main&style=flat-square&label=CI" alt="CI status"></a>
   <img src="https://img.shields.io/badge/CI-Windows-2A2A30?style=flat-square" alt="CI runs on Windows">
   <img src="https://img.shields.io/badge/JDK-25-2A2A30?style=flat-square" alt="JDK 25">
   <img src="https://img.shields.io/badge/Python-3.13%2B_stdlib_only-2A2A30?style=flat-square" alt="Python 3.13 or later, standard library only">
@@ -437,9 +436,9 @@ program and answered its first decompile in the same time (medians of 5, within 
 Nothing is removed from the source tree. How the module list was worked out, and the check that
 keeps it honest, are in [CONTRIBUTING](.github/CONTRIBUTING.md#the-headless-build).
 
-CI ([`ci.yml`](.github/workflows/ci.yml)) builds the headless install and runs
+CI ([`.sentinel.yml`](.sentinel.yml), run by Sentinel) builds the headless install and runs
 `session_smoke.py`, `daemon_tests.py` and `contract_tests.py` on Windows, the platform that is
-tested and released. It runs on pull requests and on demand (`gh workflow run ci.yml`); the same
+tested and released. It runs on pull requests and on demand; the same
 lane runs weekly on the merged upstream tree in [`upstream-sync.yml`](.github/workflows/upstream-sync.yml).
 The launcher and module have no Windows-only path, but no Linux or macOS
 claim is made: they are not tested. The full build runs on demand
