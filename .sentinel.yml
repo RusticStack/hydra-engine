@@ -29,14 +29,17 @@ jobs:
       - id: toolchain
         run: |
           rustup toolchain install 1.99.1 --profile minimal --no-self-update
-          uv venv --python 3.13 C:/python313
+          # The interpreter itself: python.exe of a virtual environment only starts another process, and the
+          # suites look at the processes that they start.
+          uv python install 3.13
+          New-Item -ItemType Junction -Path C:/python313 -Target (Split-Path (uv python find --managed-python --no-project 3.13)) | Out-Null
       # The long suites ran locally on the commit named in .github/local-test-record.json. They (daemon_tests,
       # contract_tests) are skipped when every change from that commit to this one is a document (*.md), a
       # workflow or pipeline file (.github/, .sentinel.yml) or the record itself; any other change runs them.
       - id: record
         shell: bash
         run: |
-          export PATH="/c/python313/Scripts:$PATH"
+          export PATH="/c/python313:$PATH"
           rec=.github/local-test-record.json
           skip=false
           if [ -f "$rec" ]; then
@@ -53,11 +56,11 @@ jobs:
           echo "$skip" > C:/record/local-tested
       - id: fetch
         run: |
-          $env:PATH = "C:\rust\rustup\toolchains\1.99.1-x86_64-pc-windows-msvc\bin;C:\python313\Scripts;$env:PATH"
+          $env:PATH = "C:\rust\rustup\toolchains\1.99.1-x86_64-pc-windows-msvc\bin;C:\python313;$env:PATH"
           ./gradlew.bat -I gradle/support/fetchDependencies.gradle -DhideDownloadProgress -DnoEclipse
       - id: build
         run: |
-          $env:PATH = "C:\rust\rustup\toolchains\1.99.1-x86_64-pc-windows-msvc\bin;C:\python313\Scripts;$env:PATH"
+          $env:PATH = "C:\rust\rustup\toolchains\1.99.1-x86_64-pc-windows-msvc\bin;C:\python313;$env:PATH"
           ./gradlew.bat buildHeadless --parallel "-PheadlessInstallDir=$env:GHIDRA_INSTALL"
       # The engine refuses imports, forks and traces with less than 5 GiB free. What the build leaves behind
       # takes that space, and the suites use only the installed engine.
@@ -65,32 +68,30 @@ jobs:
         run: |
           "free before: {0:N1} GB" -f ((Get-PSDrive C).Free / 1GB)
           ./gradlew.bat --stop
-          foreach ($d in 'Ghidra/Features/HeadlessSession/build/rust-target', 'Ghidra/Features/Decompiler/rust/build/cargo', 'Ghidra/Features/Decompiler/build', 'Ghidra/Framework/HydraNative/build', "$HOME/.gradle") {
-            if (Test-Path $d) {
-              "{0}: {1:N1} GB" -f $d, ((Get-ChildItem -Recurse -Force -File $d | Measure-Object Length -Sum).Sum / 1GB)
-              Remove-Item -Recurse -Force $d -ErrorAction Continue
-            }
-          }
+          git clean -xfdq Ghidra GPL GhidraBuild
+          Get-ChildItem build | Where-Object Name -ne 'dist' | Remove-Item -Recurse -Force
+          Get-ChildItem build/dist | Where-Object Name -ne 'headless' | Remove-Item -Recurse -Force
+          Remove-Item -Recurse -Force "$HOME/.gradle", C:/cache/cargo -ErrorAction Ignore
           "free after: {0:N1} GB" -f ((Get-PSDrive C).Free / 1GB)
       - id: smoke
         shell: bash
         run: |
-          export PATH="/c/python313/Scripts:$PATH"
+          export PATH="/c/python313:$PATH"
           python Ghidra/Features/HeadlessSession/examples/session_smoke.py --ghidra "$GHIDRA_INSTALL" --work work/smoke --binary "$BIN_A" --binary "$BIN_B"
       - id: daemon
         shell: bash
         run: |
-          export PATH="/c/python313/Scripts:$PATH"
+          export PATH="/c/python313:$PATH"
           if [ "$(cat C:/record/local-tested)" = true ]; then echo "covered by the local record"; exit 0; fi
           python Ghidra/Features/HeadlessSession/examples/daemon_tests.py --ghidra "$GHIDRA_INSTALL" --work work/daemon --exe "$BIN_A" --dll "$BIN_DLL"
       - id: contract
         shell: bash
         run: |
-          export PATH="/c/python313/Scripts:$PATH"
+          export PATH="/c/python313:$PATH"
           if [ "$(cat C:/record/local-tested)" = true ]; then echo "covered by the local record"; exit 0; fi
           python Ghidra/Features/HeadlessSession/examples/contract_tests.py --ghidra "$GHIDRA_INSTALL" --work work/contract
       - id: client
         shell: bash
         run: |
-          export PATH="/c/python313/Scripts:$PATH"
+          export PATH="/c/python313:$PATH"
           .github/scripts/package-client.sh 12.3-hydra.ci work/client
